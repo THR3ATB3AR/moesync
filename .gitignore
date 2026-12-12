@@ -61,6 +61,7 @@ app.*.map.json
 !/test/media_mapping_test.dart
 !/test/release_service_test.dart
 !/test/edit_media_dialog_test.dart
+!/test/sync_notifier_test.dart
 docs/WYDANIA.md
 docs/RELEASING.md
 run-android.fish

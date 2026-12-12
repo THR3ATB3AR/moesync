@@ -1077,6 +1077,8 @@ class SyncState {
 }
 
 class SyncNotifier extends Notifier<SyncState> {
+  int _scanGeneration = 0;
+
   @override
   SyncState build() {
     final storage = ref.watch(storageServiceProvider);
@@ -1121,7 +1123,11 @@ class SyncNotifier extends Notifier<SyncState> {
 
   Future<void> scanDiffs({bool forceRefresh = false}) async {
     if (!ref.mounted) return;
+    final generation = ++_scanGeneration;
     final engine = ref.read(syncEngineProvider);
+    final primaryService = state.primaryService;
+    final mediaType = state.mediaType;
+    final onlyExisting = state.onlyExisting;
     state = state.copyWith(
       isScanning: true,
       pendingActions: const [],
@@ -1131,23 +1137,23 @@ class SyncNotifier extends Notifier<SyncState> {
     final fetchErrors = <ServiceType, String>{};
     try {
       final actions = await engine.computeSyncActions(
-        primaryService: state.primaryService,
-        mediaType: state.mediaType,
-        onlyExisting: state.onlyExisting,
+        primaryService: primaryService,
+        mediaType: mediaType,
+        onlyExisting: onlyExisting,
         forceRefresh: forceRefresh,
         errorsOut: fetchErrors,
       );
-      if (!ref.mounted) return;
+      if (!ref.mounted || generation != _scanGeneration) return;
       state = state.copyWith(
         isScanning: false,
         pendingActions: actions,
         serviceErrors: fetchErrors,
         statusMessage: actions.isEmpty
-            ? 'Everything is already in sync with ${state.primaryService.displayName}!'
+            ? 'Everything is already in sync with ${primaryService.displayName}!'
             : 'Found ${actions.length} pending actions to sync.',
       );
     } catch (e) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || generation != _scanGeneration) return;
       state = state.copyWith(
         isScanning: false,
         statusMessage: 'Error scanning: $e',
