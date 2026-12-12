@@ -185,13 +185,6 @@
   "openLoginPageFirst": "Please open the login page first",
   "enterEmailUsernamePassword": "Please enter both email/username and password",
   "enterUsernamePassword": "Please enter both username and password",
-  "savedDeveloperCredentials": "Saved developer credentials for {serviceName}",
-  "@savedDeveloperCredentials": {
-    "placeholders": {
-      "serviceName": {}
-    }
-  },
-  "tokenCannotBeEmpty": "Token cannot be empty",
   "successfullyConnectedToService": "Successfully connected to {serviceName}!",
   "@successfullyConnectedToService": {
     "placeholders": {
@@ -224,16 +217,6 @@
     }
   },
   "loginToSyncLists": "Log in to sync your anime and manga lists",
-  "advancedConfigurationManualEntry": "Advanced configuration & manual entry",
-  "customClientIdOptional": "Custom client ID (optional override)",
-  "configuredInEnvByDefault": "Configured in .env by default",
-  "customClientSecretOptional": "Custom client secret (optional override)",
-  "saveCustomClientCredentials": "Save custom client ID/secret",
-  "accessToken": "Access token",
-  "pasteToken": "Paste token here",
-  "usernameOptional": "Username (optional)",
-  "exampleUsername": "e.g. username",
-  "saveManualToken": "Save manual token",
   "loggedOutFromService": "Logged out from {serviceName}",
   "@loggedOutFromService": {
     "placeholders": {

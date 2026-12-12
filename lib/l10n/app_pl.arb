@@ -185,13 +185,6 @@
   "openLoginPageFirst": "Najpierw otwórz stronę logowania",
   "enterEmailUsernamePassword": "Wpisz adres e-mail lub nazwę użytkownika oraz hasło",
   "enterUsernamePassword": "Wpisz nazwę użytkownika i hasło",
-  "savedDeveloperCredentials": "Zapisano dane deweloperskie serwisu {serviceName}",
-  "@savedDeveloperCredentials": {
-    "placeholders": {
-      "serviceName": {}
-    }
-  },
-  "tokenCannotBeEmpty": "Token nie może być pusty",
   "successfullyConnectedToService": "Połączono z serwisem {serviceName}!",
   "@successfullyConnectedToService": {
     "placeholders": {
@@ -224,16 +217,6 @@
     }
   },
   "loginToSyncLists": "Zaloguj się, aby synchronizować listy anime i mang",
-  "advancedConfigurationManualEntry": "Zaawansowana konfiguracja i ręczne wprowadzanie",
-  "customClientIdOptional": "Własny identyfikator klienta (opcjonalne nadpisanie)",
-  "configuredInEnvByDefault": "Domyślnie skonfigurowano w pliku .env",
-  "customClientSecretOptional": "Własny klucz klienta (opcjonalne nadpisanie)",
-  "saveCustomClientCredentials": "Zapisz własny identyfikator i klucz klienta",
-  "accessToken": "Token dostępu",
-  "pasteToken": "Wklej token",
-  "usernameOptional": "Nazwa użytkownika (opcjonalnie)",
-  "exampleUsername": "np. nazwa użytkownika",
-  "saveManualToken": "Zapisz token",
   "loggedOutFromService": "Wylogowano z serwisu {serviceName}",
   "@loggedOutFromService": {
     "placeholders": {

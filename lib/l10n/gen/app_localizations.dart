@@ -1003,18 +1003,6 @@ abstract class AppLocalizations {
   /// **'Please enter both username and password'**
   String get enterUsernamePassword;
 
-  /// No description provided for @savedDeveloperCredentials.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved developer credentials for {serviceName}'**
-  String savedDeveloperCredentials(Object serviceName);
-
-  /// No description provided for @tokenCannotBeEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Token cannot be empty'**
-  String get tokenCannotBeEmpty;
-
   /// No description provided for @successfullyConnectedToService.
   ///
   /// In en, this message translates to:
@@ -1050,66 +1038,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log in to sync your anime and manga lists'**
   String get loginToSyncLists;
-
-  /// No description provided for @advancedConfigurationManualEntry.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced configuration & manual entry'**
-  String get advancedConfigurationManualEntry;
-
-  /// No description provided for @customClientIdOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom client ID (optional override)'**
-  String get customClientIdOptional;
-
-  /// No description provided for @configuredInEnvByDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Configured in .env by default'**
-  String get configuredInEnvByDefault;
-
-  /// No description provided for @customClientSecretOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom client secret (optional override)'**
-  String get customClientSecretOptional;
-
-  /// No description provided for @saveCustomClientCredentials.
-  ///
-  /// In en, this message translates to:
-  /// **'Save custom client ID/secret'**
-  String get saveCustomClientCredentials;
-
-  /// No description provided for @accessToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Access token'**
-  String get accessToken;
-
-  /// No description provided for @pasteToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste token here'**
-  String get pasteToken;
-
-  /// No description provided for @usernameOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Username (optional)'**
-  String get usernameOptional;
-
-  /// No description provided for @exampleUsername.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. username'**
-  String get exampleUsername;
-
-  /// No description provided for @saveManualToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Save manual token'**
-  String get saveManualToken;
 
   /// No description provided for @loggedOutFromService.
   ///

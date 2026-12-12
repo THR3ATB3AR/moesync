@@ -511,14 +511,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Introduce el nombre de usuario y la contraseña';
 
   @override
-  String savedDeveloperCredentials(Object serviceName) {
-    return 'Se guardaron las credenciales de desarrollador de $serviceName';
-  }
-
-  @override
-  String get tokenCannotBeEmpty => 'El token no puede estar vacío';
-
-  @override
   String successfullyConnectedToService(Object serviceName) {
     return 'Se conectó correctamente a $serviceName';
   }
@@ -546,39 +538,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get loginToSyncLists =>
       'Inicia sesión para sincronizar tus listas de anime y manga';
-
-  @override
-  String get advancedConfigurationManualEntry =>
-      'Configuración avanzada y entrada manual';
-
-  @override
-  String get customClientIdOptional => 'ID de cliente personalizado (opcional)';
-
-  @override
-  String get configuredInEnvByDefault =>
-      'Configurado en .env de forma predeterminada';
-
-  @override
-  String get customClientSecretOptional =>
-      'Secreto de cliente personalizado (opcional)';
-
-  @override
-  String get saveCustomClientCredentials => 'Guardar ID y secreto de cliente';
-
-  @override
-  String get accessToken => 'Token de acceso';
-
-  @override
-  String get pasteToken => 'Pega el token aquí';
-
-  @override
-  String get usernameOptional => 'Nombre de usuario (opcional)';
-
-  @override
-  String get exampleUsername => 'p. ej., nombre de usuario';
-
-  @override
-  String get saveManualToken => 'Guardar token manual';
 
   @override
   String loggedOutFromService(Object serviceName) {

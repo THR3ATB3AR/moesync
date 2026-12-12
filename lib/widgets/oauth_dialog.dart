@@ -10,10 +10,7 @@ import '../services/hikka_service.dart';
 class OAuthDialog extends ConsumerStatefulWidget {
   final ServiceType service;
 
-  const OAuthDialog({
-    super.key,
-    required this.service,
-  });
+  const OAuthDialog({super.key, required this.service});
 
   @override
   ConsumerState<OAuthDialog> createState() => _OAuthDialogState();
@@ -39,24 +36,16 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
   final TextEditingController _muPass = TextEditingController();
   bool _obscureMuPassword = true;
 
-  final TextEditingController _manualTokenController = TextEditingController();
-  final TextEditingController _manualUserController = TextEditingController();
-  final TextEditingController _customClientId = TextEditingController();
-  final TextEditingController _customClientSecret = TextEditingController();
-
   @override
   void initState() {
     super.initState();
     final creds = ref.read(authProvider).credentials[widget.service];
     if (creds != null) {
-      _manualTokenController.text = creds.accessToken ?? '';
-      _manualUserController.text = creds.username ?? '';
-      _customClientId.text = creds.clientId ?? '';
-      _customClientSecret.text = creds.clientSecret ?? '';
       if (widget.service == ServiceType.kitsu && creds.username != null) {
         _kitsuUser.text = creds.username!;
       }
-      if (widget.service == ServiceType.mangaupdates && creds.username != null) {
+      if (widget.service == ServiceType.mangaupdates &&
+          creds.username != null) {
         _muUser.text = creds.username!;
       }
     }
@@ -70,10 +59,6 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     _kitsuPass.dispose();
     _muUser.dispose();
     _muPass.dispose();
-    _manualTokenController.dispose();
-    _manualUserController.dispose();
-    _customClientId.dispose();
-    _customClientSecret.dispose();
     _localServer?.close(force: true);
     super.dispose();
   }
@@ -130,7 +115,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
       if (widget.service != ServiceType.shikimori &&
           widget.service != ServiceType.hikka &&
           _localServer == null) {
-        _localServer = await oauth.tryStartLoopbackServer(_onLoopbackCodeReceived);
+        _localServer = await oauth.tryStartLoopbackServer(
+          _onLoopbackCodeReceived,
+        );
       }
 
       final opened = await oauth.openUrlInBrowser(url);
@@ -243,7 +230,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     );
     if (requestReference == null) {
       setState(() {
-        _errorMessage = AppLocalizations.of(context).hikkaMissingRequestReference;
+        _errorMessage = AppLocalizations.of(
+          context,
+        ).hikkaMissingRequestReference;
       });
       return;
     }
@@ -313,9 +302,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     final password = _muPass.text;
     if (username.isEmpty || password.isEmpty) {
       setState(
-        () => _errorMessage = AppLocalizations.of(
-          context,
-        ).enterUsernamePassword,
+        () =>
+            _errorMessage = AppLocalizations.of(context).enterUsernamePassword,
       );
       return;
     }
@@ -326,10 +314,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     });
 
     try {
-      final creds = await ref.read(mangaupdatesServiceProvider).login(
-            username: username,
-            password: password,
-          );
+      final creds = await ref
+          .read(mangaupdatesServiceProvider)
+          .login(username: username, password: password);
       await _finishLogin(creds);
     } catch (e) {
       if (mounted) {
@@ -341,63 +328,13 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     }
   }
 
-
-
-  Future<void> _saveCustomAppCredentials() async {
-    final l = AppLocalizations.of(context);
-    final customCId = _customClientId.text.trim();
-    final customCSecret = _customClientSecret.text.trim();
-    final currentCreds = ref.read(authProvider).credentials[widget.service] ??
-        const ServiceCredentials();
-    final newCreds = currentCreds.copyWith(
-      clientId: customCId.isNotEmpty ? customCId : null,
-      clientSecret: customCSecret.isNotEmpty ? customCSecret : null,
-    );
-    await ref.read(authProvider.notifier).saveCredentials(widget.service, newCreds);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l.savedDeveloperCredentials(widget.service.displayName),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _submitManual() async {
-    final token = _manualTokenController.text.trim();
-    if (token.isEmpty) {
-      setState(
-        () => _errorMessage = AppLocalizations.of(context).tokenCannotBeEmpty,
-      );
-      return;
-    }
-
-    final currentCreds = ref.read(authProvider).credentials[widget.service] ??
-        const ServiceCredentials();
-    final customCId = _customClientId.text.trim();
-    final customCSecret = _customClientSecret.text.trim();
-    final newCreds = currentCreds.copyWith(
-      accessToken: token,
-      username: _manualUserController.text.trim().isNotEmpty
-          ? _manualUserController.text.trim()
-          : currentCreds.username,
-      clientId: customCId.isNotEmpty ? customCId : currentCreds.clientId,
-      clientSecret:
-          customCSecret.isNotEmpty ? customCSecret : currentCreds.clientSecret,
-      isConnected: true,
-    );
-
-    await _finishLogin(newCreds);
-  }
-
   Future<void> _finishLogin(ServiceCredentials creds) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    await ref.read(authProvider.notifier).saveCredentials(widget.service, creds);
+    await ref
+        .read(authProvider.notifier)
+        .saveCredentials(widget.service, creds);
 
     ref.read(mediaLibraryProvider.notifier).loadItems();
     ref.read(syncProvider.notifier).scanDiffs();
@@ -475,16 +412,16 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
                           hasError
                               ? l.connectionError(serviceError ?? '')
                               : (isConnected
-                                  ? l.connectedAsUser(
-                                      currentCreds?.username ?? l.user,
-                                    )
-                                  : l.loginToSyncLists),
+                                    ? l.connectedAsUser(
+                                        currentCreds?.username ?? l.user,
+                                      )
+                                    : l.loginToSyncLists),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: hasError
                                 ? theme.colorScheme.error
                                 : (isConnected
-                                    ? Colors.green.shade700
-                                    : theme.colorScheme.onSurfaceVariant),
+                                      ? Colors.green.shade700
+                                      : theme.colorScheme.onSurfaceVariant),
                             fontWeight: (isConnected || hasError)
                                 ? FontWeight.w600
                                 : null,
@@ -507,15 +444,21 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
 
               if (displayedError != null) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.errorContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.error_outline_rounded,
-                          color: theme.colorScheme.error, size: 20),
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: theme.colorScheme.error,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -537,85 +480,6 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
                 _buildMangaUpdatesContent(theme)
               else
                 _buildOAuthContent(theme),
-
-              const SizedBox(height: 16),
-
-              Theme(
-                data: theme.copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    l.advancedConfigurationManualEntry,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  children: [
-                    if (widget.service != ServiceType.kitsu &&
-                        widget.service != ServiceType.mangaupdates) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _customClientId,
-                        decoration: InputDecoration(
-                          labelText: l.customClientIdOptional,
-                          hintText: l.configuredInEnvByDefault,
-                          border: OutlineInputBorder(),
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _customClientSecret,
-                        decoration: InputDecoration(
-                          labelText: l.customClientSecretOptional,
-                          hintText: l.configuredInEnvByDefault,
-                          border: OutlineInputBorder(),
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton(
-                          onPressed: _saveCustomAppCredentials,
-                          child: Text(l.saveCustomClientCredentials),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                    ],
-                    TextField(
-                      controller: _manualTokenController,
-                      decoration: InputDecoration(
-                        labelText: 'Access Token / Bearer Token',
-                        hintText: l.pasteToken,
-                        border: OutlineInputBorder(),
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ).copyWith(labelText: l.accessToken),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _manualUserController,
-                      decoration: InputDecoration(
-                        labelText: l.usernameOptional,
-                        hintText: l.exampleUsername,
-                        border: OutlineInputBorder(),
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: _isLoading ? null : _submitManual,
-                      child: Text(l.saveManualToken),
-                    ),
-                  ],
-                ),
-              ),
 
               if (isConnected) ...[
                 const SizedBox(height: 12),
@@ -653,9 +517,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
                         },
                   icon: const Icon(Icons.logout_rounded, size: 18),
                   label: Text(
-                    AppLocalizations.of(context).logoutService(
-                      widget.service.displayName,
-                    ),
+                    AppLocalizations.of(
+                      context,
+                    ).logoutService(widget.service.displayName),
                   ),
                 ),
               ],
@@ -717,10 +581,7 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
                 );
               },
               icon: const Icon(Icons.copy_rounded, size: 14),
-              label: Text(
-                l.copyAuthLink,
-                style: const TextStyle(fontSize: 12),
-              ),
+              label: Text(l.copyAuthLink, style: const TextStyle(fontSize: 12)),
             ),
           ),
         ],
@@ -729,7 +590,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.5,
+            ),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
@@ -748,18 +611,12 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
               if (widget.service == ServiceType.shikimori) ...[
                 _buildInstructionRow('1', l.clickToLoginOnShikimori),
                 _buildInstructionRow('2', l.allowOnAuthorizationPage),
-                _buildInstructionRow(
-                  '3',
-                  l.shikimoriDisplayCode,
-                ),
+                _buildInstructionRow('3', l.shikimoriDisplayCode),
               ] else if (widget.service == ServiceType.hikka) ...[
                 _buildInstructionRow('1', l.clickLoginApproveBrowser),
                 _buildInstructionRow('2', l.hikkaCompleteAuthorization),
               ] else ...[
-                _buildInstructionRow(
-                  '1',
-                  l.clickLoginApproveBrowser,
-                ),
+                _buildInstructionRow('1', l.clickLoginApproveBrowser),
                 _buildInstructionRow('2', l.redirectLocalhostExpected),
                 _buildInstructionRow('3', l.copyEntireUrlOrCode),
               ],
@@ -788,8 +645,10 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
               _ => l.localhostCodeExample,
             },
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -829,7 +688,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          onPressed: (_isLoading ||
+          onPressed:
+              (_isLoading ||
                   (widget.service == ServiceType.hikka
                           ? _hikkaAuthorizationResultController.text
                           : _codeController.text)
@@ -992,8 +852,6 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
     );
   }
 
-
-
   Widget _buildInstructionRow(String step, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -1006,7 +864,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.15),
             ),
             child: Text(
               step,
@@ -1019,10 +879,7 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
       ),

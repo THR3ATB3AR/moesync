@@ -1195,6 +1195,12 @@ class SyncNotifier extends Notifier<SyncState> {
 
     for (final action in selected) {
       final success = await engine.executeAction(action);
+      if (success) {
+        final pendingActions = List<SyncAction>.from(state.pendingActions)
+          ..remove(action);
+        state = state.copyWith(pendingActions: pendingActions);
+      }
+
       completed++;
       final op = action.isAdd ? 'ADD' : 'UPDATE';
       final statusText = success ? '✓ OK' : '✗ Failed';

@@ -506,6 +506,17 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                               ),
                             ),
                           )
+                        : sync.pendingActions.isEmpty && sync.isSyncing
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const CircularProgressIndicator(),
+                              const SizedBox(height: 12),
+                              Text(
+                                AppLocalizations.of(context).syncingInProgress,
+                              ),
+                            ],
+                          )
                         : sync.pendingActions.isEmpty
                         ? LayoutBuilder(
                             builder: (context, constraints) =>

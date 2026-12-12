@@ -508,14 +508,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get enterUsernamePassword => 'Wpisz nazwę użytkownika i hasło';
 
   @override
-  String savedDeveloperCredentials(Object serviceName) {
-    return 'Zapisano dane deweloperskie serwisu $serviceName';
-  }
-
-  @override
-  String get tokenCannotBeEmpty => 'Token nie może być pusty';
-
-  @override
   String successfullyConnectedToService(Object serviceName) {
     return 'Połączono z serwisem $serviceName!';
   }
@@ -543,41 +535,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get loginToSyncLists =>
       'Zaloguj się, aby synchronizować listy anime i mang';
-
-  @override
-  String get advancedConfigurationManualEntry =>
-      'Zaawansowana konfiguracja i ręczne wprowadzanie';
-
-  @override
-  String get customClientIdOptional =>
-      'Własny identyfikator klienta (opcjonalne nadpisanie)';
-
-  @override
-  String get configuredInEnvByDefault =>
-      'Domyślnie skonfigurowano w pliku .env';
-
-  @override
-  String get customClientSecretOptional =>
-      'Własny klucz klienta (opcjonalne nadpisanie)';
-
-  @override
-  String get saveCustomClientCredentials =>
-      'Zapisz własny identyfikator i klucz klienta';
-
-  @override
-  String get accessToken => 'Token dostępu';
-
-  @override
-  String get pasteToken => 'Wklej token';
-
-  @override
-  String get usernameOptional => 'Nazwa użytkownika (opcjonalnie)';
-
-  @override
-  String get exampleUsername => 'np. nazwa użytkownika';
-
-  @override
-  String get saveManualToken => 'Zapisz token';
 
   @override
   String loggedOutFromService(Object serviceName) {

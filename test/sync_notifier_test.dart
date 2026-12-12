@@ -58,6 +58,62 @@ void main() {
       expect(state.isScanning, isFalse);
     },
   );
+
+  test(
+    'removes actions after success and keeps failed actions pending',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(await SharedPreferences.getInstance());
+      final firstAction = _action(MediaType.anime);
+      final secondAction = SyncAction(
+        targetService: ServiceType.kitsu,
+        targetId: 2,
+        title: 'Second Anime',
+        posterImage: '',
+        mediaType: MediaType.anime,
+        newStatus: 'watching',
+        newScore: 0,
+        newProgress: 0,
+        isAdd: true,
+      );
+      final engine = _ControlledSyncEngine(storage, [
+        firstAction,
+        secondAction,
+      ]);
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          syncEngineProvider.overrideWithValue(engine),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(syncProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(syncProvider).pendingActions, [
+        firstAction,
+        secondAction,
+      ]);
+
+      notifier.selectAll(true);
+      final syncFuture = notifier.executeSync();
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(syncProvider).pendingActions, [
+        firstAction,
+        secondAction,
+      ]);
+
+      engine.executionResults.single.complete(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.executionResults, hasLength(2));
+      expect(container.read(syncProvider).pendingActions, [secondAction]);
+
+      engine.actionsToReturn = [secondAction];
+      engine.executionResults[1].complete(false);
+      await syncFuture;
+      expect(container.read(syncProvider).pendingActions, [secondAction]);
+    },
+  );
 }
 
 SyncAction _action(MediaType mediaType) => SyncAction(
@@ -96,5 +152,36 @@ class _DelayedSyncEngine extends SyncEngine {
     final completer = Completer<List<SyncAction>>();
     scans[mediaType] = completer;
     return completer.future;
+  }
+}
+
+class _ControlledSyncEngine extends SyncEngine {
+  _ControlledSyncEngine(StorageService storage, this.actionsToReturn)
+    : super(
+        mal: MalService(storage),
+        anilist: AnilistService(storage),
+        kitsu: KitsuService(storage),
+        shikimori: ShikimoriService(storage),
+        simkl: SimklService(storage),
+        animeApi: AnimeApiMappingService(storage),
+      );
+
+  List<SyncAction> actionsToReturn;
+  final List<Completer<bool>> executionResults = [];
+
+  @override
+  Future<List<SyncAction>> computeSyncActions({
+    required ServiceType primaryService,
+    required MediaType mediaType,
+    bool onlyExisting = false,
+    bool forceRefresh = false,
+    Map<ServiceType, String>? errorsOut,
+  }) async => actionsToReturn;
+
+  @override
+  Future<bool> executeAction(SyncAction action) {
+    final result = Completer<bool>();
+    executionResults.add(result);
+    return result.future;
   }
 }
