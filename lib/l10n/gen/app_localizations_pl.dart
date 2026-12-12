@@ -671,6 +671,21 @@ class AppLocalizationsPl extends AppLocalizations {
   String get completeConnection => 'Zakończ łączenie';
 
   @override
+  String get hikkaCompleteAuthorization =>
+      'Po zatwierdzeniu skopiuj przekierowany adres URL lub identyfikator żądania i wklej go tutaj.';
+
+  @override
+  String get hikkaPasteRedirectUrl =>
+      '2. Wklej przekierowany adres URL lub identyfikator żądania:';
+
+  @override
+  String get hikkaRedirectUrlHint => 'Przekierowany adres URL lub UUID żądania';
+
+  @override
+  String get hikkaMissingRequestReference =>
+      'Nie znaleziono identyfikatora żądania. Wklej cały przekierowany adres Hikka lub jego UUID.';
+
+  @override
   String get loginWithKitsuCredentials =>
       'Zaloguj się do Kitsu za pomocą adresu e-mail/nazwy użytkownika i hasła:';
 

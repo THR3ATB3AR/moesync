@@ -672,6 +672,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get completeConnection => 'Completar conexión';
 
   @override
+  String get hikkaCompleteAuthorization =>
+      'Después de aprobar, copia la URL de redirección o la referencia de la solicitud y pégala aquí.';
+
+  @override
+  String get hikkaPasteRedirectUrl =>
+      '2. Pega la URL de redirección o la referencia de la solicitud:';
+
+  @override
+  String get hikkaRedirectUrlHint =>
+      'URL de redirección o UUID de la solicitud';
+
+  @override
+  String get hikkaMissingRequestReference =>
+      'No se encontró la referencia. Pega la URL completa de redirección de Hikka o su UUID.';
+
+  @override
   String get loginWithKitsuCredentials =>
       'Inicia sesión en Kitsu con tu correo/nombre de usuario y contraseña:';
 

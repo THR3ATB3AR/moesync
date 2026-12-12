@@ -92,6 +92,10 @@ class Env {
         return const String.fromEnvironment('SIMKL_CLIENT_SECRET');
       case 'MANGABAKA_CLIENT_ID':
         return const String.fromEnvironment('MANGABAKA_CLIENT_ID');
+      case 'HIKKA_CLIENT_ID':
+        return const String.fromEnvironment('HIKKA_CLIENT_ID');
+      case 'HIKKA_CLIENT_SECRET':
+        return const String.fromEnvironment('HIKKA_CLIENT_SECRET');
       default:
         return '';
     }
@@ -106,4 +110,6 @@ class Env {
   static String get simklClientId => _get('SIMKL_CLIENT_ID');
   static String get simklClientSecret => _get('SIMKL_CLIENT_SECRET');
   static String get mangaBakaClientId => _get('MANGABAKA_CLIENT_ID');
+  static String get hikkaClientId => _get('HIKKA_CLIENT_ID');
+  static String get hikkaClientSecret => _get('HIKKA_CLIENT_SECRET');
 }

@@ -1249,6 +1249,30 @@ abstract class AppLocalizations {
   /// **'Complete connection'**
   String get completeConnection;
 
+  /// No description provided for @hikkaCompleteAuthorization.
+  ///
+  /// In en, this message translates to:
+  /// **'After approval, copy the redirected URL or request reference and paste it here.'**
+  String get hikkaCompleteAuthorization;
+
+  /// No description provided for @hikkaPasteRedirectUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Paste the redirected URL or request reference:'**
+  String get hikkaPasteRedirectUrl;
+
+  /// No description provided for @hikkaRedirectUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect URL or request UUID'**
+  String get hikkaRedirectUrlHint;
+
+  /// No description provided for @hikkaMissingRequestReference.
+  ///
+  /// In en, this message translates to:
+  /// **'No request reference found. Paste the full Hikka redirect URL or its UUID.'**
+  String get hikkaMissingRequestReference;
+
   /// No description provided for @loginWithKitsuCredentials.
   ///
   /// In en, this message translates to:

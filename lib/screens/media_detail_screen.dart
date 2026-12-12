@@ -366,6 +366,15 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
       case ServiceType.mangaupdates:
         uri = Uri.parse('https://www.mangaupdates.com/series.html?id=$id');
         break;
+      case ServiceType.hikka:
+        final slug =
+            serviceItem?.externalId ??
+            ref
+                .read(hikkaServiceProvider)
+                .knownSlugForId(id, liveItem.mediaType);
+        if (slug == null) return;
+        uri = Uri.parse('https://hikka.io/$typePath/$slug');
+        break;
     }
 
     await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -397,12 +406,22 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
         return Uri.parse('https://mangabaka.com/series/$id');
       case ServiceType.mangaupdates:
         return Uri.parse('https://www.mangaupdates.com/series.html?id=$id');
+      case ServiceType.hikka:
+        final slug =
+            serviceItem?.externalId ??
+            ref
+                .read(hikkaServiceProvider)
+                .knownSlugForId(id, liveItem.mediaType);
+        if (slug == null) return null;
+        return Uri.parse('https://hikka.io/$typePath/$slug');
     }
   }
 
   void _shareMedia() {
     final liveItem = _getLiveItem();
-    SharePlus.instance.share(ShareParams(text: _buildExternalUrl().toString()));
+    final url = _buildExternalUrl();
+    if (url == null) return;
+    SharePlus.instance.share(ShareParams(text: url.toString()));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

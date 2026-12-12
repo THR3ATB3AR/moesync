@@ -26,6 +26,8 @@ class StorageService {
   static String get defaultSimklClientId => Env.simklClientId;
   static String get defaultSimklClientSecret => Env.simklClientSecret;
   static String get defaultMangaBakaClientId => Env.mangaBakaClientId;
+  static String get defaultHikkaClientId => Env.hikkaClientId;
+  static String get defaultHikkaClientSecret => Env.hikkaClientSecret;
 
   final SharedPreferences _prefs;
 
@@ -132,6 +134,15 @@ class StorageService {
         );
       case ServiceType.mangaupdates:
         return const ServiceCredentials();
+      case ServiceType.hikka:
+        return ServiceCredentials(
+          clientId: defaultHikkaClientId.isNotEmpty
+              ? defaultHikkaClientId
+              : null,
+          clientSecret: defaultHikkaClientSecret.isNotEmpty
+              ? defaultHikkaClientSecret
+              : null,
+        );
     }
   }
 

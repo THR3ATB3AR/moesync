@@ -8,14 +8,22 @@ import 'anilist_rate_limiter.dart';
 import 'anime_api_mapping_service.dart';
 import 'manga_mapping_service.dart';
 import 'mangaupdates_service.dart';
+import 'hikka_service.dart';
 import 'storage_service.dart';
 
 class MediaDetailService {
   final StorageService _storage;
   final AnimeApiMappingService _animeApi;
   final MangaMappingService _mangaMapping;
+  final HikkaService? _hikka;
 
-  MediaDetailService(this._storage, this._animeApi, this._mangaMapping);
+  MediaDetailService(
+    StorageService storage,
+    this._animeApi,
+    this._mangaMapping, [
+    HikkaService? hikka,
+  ]) : _storage = storage,
+       _hikka = hikka;
 
   final Map<String, MediaDetailData> _cache = {};
   final Map<int, CharacterDetailData> _characterCache = {};
@@ -58,6 +66,7 @@ class MediaDetailService {
           malId: effectiveMalId,
           title: item.title,
           mediaType: item.mediaType,
+          serviceExternalId: serviceItem?.externalId,
           forceRefresh: forceRefresh,
         );
         if (data != null) {
@@ -82,6 +91,7 @@ class MediaDetailService {
     required int malId,
     required String title,
     required MediaType mediaType,
+    String? serviceExternalId,
     bool forceRefresh = false,
   }) async {
     final cacheKey = '${service.name}_${serviceId ?? malId}_${mediaType.name}';
@@ -144,6 +154,14 @@ class MediaDetailService {
             serviceId: serviceId,
             malId: malId,
             title: title,
+          );
+          break;
+        case ServiceType.hikka:
+          result = await _fetchHikka(
+            serviceId: serviceId,
+            externalId: serviceExternalId,
+            malId: malId,
+            mediaType: mediaType,
           );
           break;
       }
@@ -1639,6 +1657,103 @@ class MediaDetailService {
       format: mediaType == MediaType.anime ? 'TV' : 'MANGA',
       status: 'W trakcie',
     );
+  }
+
+  Future<MediaDetailData> _fetchHikka({
+    required int? serviceId,
+    required String? externalId,
+    required int malId,
+    required MediaType mediaType,
+  }) async {
+    final id = serviceId ?? malId;
+    final hikka = _hikka ?? HikkaService(_storage);
+    final content = await hikka.fetchContent(
+      id: id,
+      malId: malId,
+      type: mediaType,
+      slug: externalId,
+    );
+    final title = _firstHikkaText([
+      content['title_en'],
+      content['title_ja'],
+      content['title_native'],
+      content['title_original'],
+      content['slug'],
+    ]);
+    final score = content['score'];
+    return MediaDetailData(
+      sourceService: ServiceType.hikka,
+      serviceId: id,
+      malId: (content['mal_id'] as num?)?.toInt() ?? malId,
+      title: title,
+      romajiTitle: content['title_ja'] as String?,
+      englishTitle: content['title_en'] as String?,
+      nativeTitle:
+          content['title_native'] as String? ??
+          content['title_original'] as String?,
+      synonyms: _hikkaSynonyms(content, title),
+      posterImage: content['image'] as String? ?? '',
+      format: (content['media_type'] as String?)?.toUpperCase(),
+      year: (content['year'] as num?)?.toInt(),
+      status: _translateStatus(content['status'] as String?),
+      episodes: (content['episodes_total'] as num?)?.toInt(),
+      chapters: (content['chapters'] as num?)?.toInt(),
+      volumes: (content['volumes'] as num?)?.toInt(),
+      score: score is num ? score.toDouble() : null,
+      genres: _hikkaNames(content['genres']),
+      description:
+          content['synopsis_en'] as String? ??
+          content['synopsis_ua'] as String?,
+      startDate: _hikkaTimestamp(content['start_date']),
+      endDate: _hikkaTimestamp(content['end_date']),
+      season: content['season'] as String?,
+      source: content['source'] as String?,
+      studios: _hikkaNames(content['studios']),
+    );
+  }
+
+  String _firstHikkaText(List<Object?> values) {
+    for (final value in values) {
+      if (value is String && value.trim().isNotEmpty) return value;
+    }
+    return 'Unknown';
+  }
+
+  List<String> _hikkaNames(Object? value) {
+    if (value is! List) return const [];
+    final names = <String>{};
+    for (final entry in value) {
+      if (entry is! Map<String, dynamic>) continue;
+      final name = _firstHikkaText([
+        entry['name_en'],
+        entry['name'],
+        entry['name_ua'],
+      ]);
+      if (name != 'Unknown') names.add(name);
+    }
+    return names.toList();
+  }
+
+  List<String> _hikkaSynonyms(Map<String, dynamic> content, String title) {
+    final synonyms = <String>{};
+    for (final value in [
+      content['title_native'],
+      content['title_original'],
+      content['title_ua'],
+    ]) {
+      if (value is String && value.trim().isNotEmpty && value != title) {
+        synonyms.add(value);
+      }
+    }
+    return synonyms.toList();
+  }
+
+  String? _hikkaTimestamp(Object? value) {
+    if (value is! num || value <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+      value.toInt() * 1000,
+      isUtc: true,
+    ).toIso8601String();
   }
 
   static String _translateStatus(String? raw) {

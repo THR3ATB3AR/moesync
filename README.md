@@ -34,6 +34,7 @@ MoeSync brings anime and manga tracking services into a unified library. Browse 
 | Simkl | ✓ | — |
 | MangaBaka | — | ✓ |
 | MangaUpdates | — | ✓ |
+| Hikka | ✓ | ✓ |
 
 Service capabilities can differ. Available titles, descriptions, metadata, and account operations depend on the service and its API.
 

@@ -39,11 +39,14 @@ class ServiceBadge extends ConsumerWidget {
         );
 
       case ServiceDisplayStyle.icon:
-        final iconWidget = SvgPicture.asset(
-          service.iconAsset,
-          width: size,
-          height: size,
-        );
+        final iconWidget = service.iconAsset.endsWith('.svg')
+            ? SvgPicture.asset(service.iconAsset, width: size, height: size)
+            : Image.asset(
+                service.iconAsset,
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+              );
         if (!showLabelWithIcon) {
           return Tooltip(
             message: service.displayName,

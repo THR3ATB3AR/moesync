@@ -13,6 +13,7 @@ import '../services/mal_service.dart';
 import '../services/manga_mapping_service.dart';
 import '../services/mangabaka_service.dart';
 import '../services/mangaupdates_service.dart';
+import '../services/hikka_service.dart';
 import '../services/media_detail_service.dart';
 import '../services/oauth_service.dart';
 import '../services/shikimori_service.dart';
@@ -338,6 +339,11 @@ final mangaupdatesServiceProvider = Provider<MangaUpdatesService>((ref) {
   return MangaUpdatesService(storage);
 });
 
+final hikkaServiceProvider = Provider<HikkaService>((ref) {
+  final storage = ref.watch(storageServiceProvider);
+  return HikkaService(storage);
+});
+
 final mangaMappingServiceProvider = Provider<MangaMappingService>((ref) {
   final storage = ref.watch(storageServiceProvider);
   final mangabaka = ref.watch(mangabakaServiceProvider);
@@ -354,6 +360,7 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
     animeApi: ref.watch(animeApiMappingServiceProvider),
     mangabaka: ref.watch(mangabakaServiceProvider),
     mangaupdates: ref.watch(mangaupdatesServiceProvider),
+    hikka: ref.watch(hikkaServiceProvider),
     mangaMapping: ref.watch(mangaMappingServiceProvider),
     manualMappings: () =>
         ref.read(storageServiceProvider).getManualMediaMappings(),
@@ -364,7 +371,8 @@ final mediaDetailServiceProvider = Provider<MediaDetailService>((ref) {
   final storage = ref.watch(storageServiceProvider);
   final animeApi = ref.watch(animeApiMappingServiceProvider);
   final mangaMapping = ref.watch(mangaMappingServiceProvider);
-  return MediaDetailService(storage, animeApi, mangaMapping);
+  final hikka = ref.watch(hikkaServiceProvider);
+  return MediaDetailService(storage, animeApi, mangaMapping, hikka);
 });
 
 class AuthState {
@@ -426,6 +434,9 @@ class AuthNotifier extends Notifier<AuthState> {
     if (service == ServiceType.anilist) {
       ref.read(anilistServiceProvider).clearCache();
     }
+    if (service == ServiceType.hikka) {
+      ref.read(hikkaServiceProvider).clearCache();
+    }
     ref.read(mediaLibraryProvider.notifier).clearServiceError(service);
     ref.read(syncProvider.notifier).clearServiceError(service);
 
@@ -442,6 +453,7 @@ class AuthNotifier extends Notifier<AuthState> {
     ref.read(simklServiceProvider).clearCache();
     ref.read(mangaupdatesServiceProvider).clearCache();
     ref.read(anilistServiceProvider).clearCache();
+    ref.read(hikkaServiceProvider).clearCache();
     ref.read(mediaLibraryProvider.notifier).clearAllServiceErrors();
     ref.read(syncProvider.notifier).clearAllServiceErrors();
 
@@ -684,6 +696,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
               SyncAction(
                 targetService: entry.key,
                 targetId: entry.value.id,
+                targetExternalId: entry.value.externalId,
                 title: u.title,
                 posterImage: u.posterImage,
                 mediaType: u.mediaType,
@@ -751,6 +764,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
               targetService: service,
               targetId: serviceItem.id,
               targetMalId: serviceItem.malId ?? (u.malId > 0 ? u.malId : null),
+              targetExternalId: serviceItem.externalId,
               title: u.title,
               posterImage: u.posterImage,
               mediaType: u.mediaType,
@@ -789,6 +803,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
               targetId: serviceItem.id,
               targetMalId:
                   serviceItem.malId ?? (item.malId > 0 ? item.malId : null),
+              targetExternalId: serviceItem.externalId,
               title: item.title,
               posterImage: item.posterImage,
               mediaType: item.mediaType,

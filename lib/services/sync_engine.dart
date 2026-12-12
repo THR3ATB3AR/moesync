@@ -11,6 +11,7 @@ import 'mal_service.dart';
 import 'manga_mapping_service.dart';
 import 'mangabaka_service.dart';
 import 'mangaupdates_service.dart';
+import 'hikka_service.dart';
 import 'shikimori_service.dart';
 import 'simkl_service.dart';
 
@@ -23,6 +24,7 @@ class SyncEngine {
   final AnimeApiMappingService animeApi;
   final MangaBakaService? mangabaka;
   final MangaUpdatesService? mangaupdates;
+  final HikkaService? hikka;
   final MangaMappingService? mangaMapping;
   final List<ManualMediaMapping> Function() manualMappings;
 
@@ -36,6 +38,7 @@ class SyncEngine {
     AnimeApiMappingService? fribb,
     this.mangabaka,
     this.mangaupdates,
+    this.hikka,
     this.mangaMapping,
     List<ManualMediaMapping> Function()? manualMappings,
   }) : animeApi =
@@ -62,6 +65,8 @@ class SyncEngine {
         return mangabaka?.isAuthenticated ?? false;
       case ServiceType.mangaupdates:
         return mangaupdates?.isAuthenticated ?? false;
+      case ServiceType.hikka:
+        return hikka?.isAuthenticated ?? false;
     }
   }
 
@@ -125,6 +130,9 @@ class SyncEngine {
       if (mangaupdates != null && mangaupdates!.isAuthenticated) {
         addFetch(ServiceType.mangaupdates, () => mangaupdates!.fetchList(type));
       }
+    }
+    if (hikka != null && hikka!.isAuthenticated) {
+      addFetch(ServiceType.hikka, () => hikka!.fetchList(type));
     }
 
     await Future.wait(futures);
@@ -375,7 +383,8 @@ class SyncEngine {
     if (malId <= 0) return 0;
 
     if (targetService == ServiceType.mal ||
-        targetService == ServiceType.shikimori) {
+        targetService == ServiceType.shikimori ||
+        targetService == ServiceType.hikka) {
       return malId;
     }
 
@@ -691,6 +700,7 @@ class SyncEngine {
                 targetId: existingTarget.id,
                 targetMalId:
                     existingTarget.malId ?? (pMalId != 0 ? pMalId : null),
+                targetExternalId: existingTarget.externalId,
                 title: pItem.title,
                 posterImage: pItem.posterImage.isNotEmpty
                     ? pItem.posterImage
@@ -759,6 +769,17 @@ class SyncEngine {
           throw Exception('MangaUpdates service is unavailable.');
         }
         await mangaupdates!.removeItem(id: item.id);
+        break;
+      case ServiceType.hikka:
+        if (hikka == null) {
+          throw Exception('Hikka service is unavailable.');
+        }
+        await hikka!.removeItem(
+          id: item.id,
+          type: item.mediaType,
+          malId: malId > 0 ? malId : item.malId ?? 0,
+          slug: item.externalId,
+        );
         break;
     }
   }
@@ -865,6 +886,19 @@ class SyncEngine {
               status: action.newStatus,
               score: action.newScore,
               progress: action.newProgress,
+            );
+          }
+          return true;
+        case ServiceType.hikka:
+          if (hikka != null && hikka!.isAuthenticated) {
+            await hikka!.updateItem(
+              id: action.targetId,
+              type: action.mediaType,
+              status: action.newStatus,
+              score: action.newScore,
+              progress: action.newProgress,
+              malId: action.targetMalId ?? 0,
+              slug: action.targetExternalId,
             );
           }
           return true;

@@ -60,7 +60,8 @@ enum ServiceType {
   shikimori('Shikimori', 'Shikimori'),
   simkl('Simkl', 'Simkl'),
   mangabaka('MangaBaka', 'MangaBaka'),
-  mangaupdates('MangaUpdates', 'MU');
+  mangaupdates('MangaUpdates', 'MU'),
+  hikka('Hikka', 'Hikka');
 
   final String displayName;
   final String shortName;
@@ -82,6 +83,8 @@ enum ServiceType {
         return 'assets/mangabaka.svg';
       case ServiceType.mangaupdates:
         return 'assets/mangaupdates.svg';
+      case ServiceType.hikka:
+        return 'assets/hikka.png';
     }
   }
 
@@ -101,6 +104,8 @@ enum ServiceType {
         return 'assets/mangabaka-mono.svg';
       case ServiceType.mangaupdates:
         return 'assets/mangaupdates-mono.svg';
+      case ServiceType.hikka:
+        return 'assets/hikka-mono.svg';
     }
   }
 
@@ -169,6 +174,7 @@ enum SortDirection { ascending, descending }
 class MediaItem {
   final int id;
   final int? listEntryId;
+  final String? externalId;
   final int? malId;
   final String title;
   final String? englishTitle;
@@ -196,6 +202,7 @@ class MediaItem {
   const MediaItem({
     required this.id,
     this.listEntryId,
+    this.externalId,
     this.malId,
     required this.title,
     this.englishTitle,
@@ -224,6 +231,7 @@ class MediaItem {
   MediaItem copyWith({
     int? id,
     int? listEntryId,
+    String? externalId,
     int? malId,
     String? title,
     String? englishTitle,
@@ -251,6 +259,7 @@ class MediaItem {
     return MediaItem(
       id: id ?? this.id,
       listEntryId: listEntryId ?? this.listEntryId,
+      externalId: externalId ?? this.externalId,
       malId: malId ?? this.malId,
       title: title ?? this.title,
       englishTitle: englishTitle ?? this.englishTitle,
@@ -280,6 +289,7 @@ class MediaItem {
   Map<String, dynamic> toJson() => {
     'id': id,
     'listEntryId': listEntryId,
+    'externalId': externalId,
     'malId': malId,
     'title': title,
     'englishTitle': englishTitle,
@@ -308,6 +318,7 @@ class MediaItem {
   factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
     id: json['id'] as int,
     listEntryId: (json['listEntryId'] as num?)?.toInt(),
+    externalId: json['externalId'] as String?,
     malId: (json['malId'] as num?)?.toInt(),
     title: json['title'] as String? ?? 'Unknown',
     englishTitle: json['englishTitle'] as String?,
@@ -826,6 +837,7 @@ class SyncAction {
   final ServiceType targetService;
   final int targetId;
   final int? targetMalId;
+  final String? targetExternalId;
   final String title;
   final String posterImage;
   final MediaType mediaType;
@@ -842,6 +854,7 @@ class SyncAction {
     required this.targetService,
     required this.targetId,
     this.targetMalId,
+    this.targetExternalId,
     required this.title,
     required this.posterImage,
     this.mediaType = MediaType.anime,

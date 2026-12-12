@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/media_item.dart';
 import '../providers/providers.dart';
+import '../services/hikka_service.dart';
 
 class OAuthDialog extends ConsumerStatefulWidget {
   final ServiceType service;
@@ -25,6 +26,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
   String? _authUrl;
   String? _codeVerifier;
   final TextEditingController _codeController = TextEditingController();
+  final TextEditingController _hikkaAuthorizationResultController =
+      TextEditingController();
   bool _hasOpenedBrowser = false;
   HttpServer? _localServer;
 
@@ -62,6 +65,7 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
   @override
   void dispose() {
     _codeController.dispose();
+    _hikkaAuthorizationResultController.dispose();
     _kitsuUser.dispose();
     _kitsuPass.dispose();
     _muUser.dispose();
@@ -113,6 +117,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           url = mbAuth.url;
           _codeVerifier = mbAuth.codeVerifier;
           break;
+        case ServiceType.hikka:
+          url = ref.read(hikkaServiceProvider).authorizationUrl();
+          break;
         case ServiceType.kitsu:
         case ServiceType.mangaupdates:
           return;
@@ -120,7 +127,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
 
       _authUrl = url;
 
-      if (widget.service != ServiceType.shikimori && _localServer == null) {
+      if (widget.service != ServiceType.shikimori &&
+          widget.service != ServiceType.hikka &&
+          _localServer == null) {
         _localServer = await oauth.tryStartLoopbackServer(_onLoopbackCodeReceived);
       }
 
@@ -155,6 +164,11 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
   }
 
   Future<void> _submitOAuth() async {
+    if (widget.service == ServiceType.hikka) {
+      await _completeHikkaAuthorization();
+      return;
+    }
+
     final rawInput = _codeController.text.trim();
     if (rawInput.isEmpty) {
       setState(
@@ -205,6 +219,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
             codeVerifier: _codeVerifier!,
           );
           break;
+        case ServiceType.hikka:
+          return;
         case ServiceType.kitsu:
         case ServiceType.mangaupdates:
           return;
@@ -219,6 +235,43 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
         });
       }
     }
+  }
+
+  Future<void> _completeHikkaAuthorization() async {
+    final requestReference = HikkaService.requestReferenceFromRedirect(
+      _hikkaAuthorizationResultController.text,
+    );
+    if (requestReference == null) {
+      setState(() {
+        _errorMessage = AppLocalizations.of(context).hikkaMissingRequestReference;
+      });
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final credentials = await ref
+          .read(hikkaServiceProvider)
+          .completeAuthorization(requestReference);
+      await _finishLogin(credentials);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _pasteHikkaAuthorizationResult() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text == null || data!.text!.trim().isEmpty) return;
+    setState(() {
+      _hikkaAuthorizationResultController.text = data.text!.trim();
+    });
   }
 
   Future<void> _submitKitsu() async {
@@ -699,6 +752,9 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
                   '3',
                   l.shikimoriDisplayCode,
                 ),
+              ] else if (widget.service == ServiceType.hikka) ...[
+                _buildInstructionRow('1', l.clickLoginApproveBrowser),
+                _buildInstructionRow('2', l.hikkaCompleteAuthorization),
               ] else ...[
                 _buildInstructionRow(
                   '1',
@@ -713,33 +769,50 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
         const SizedBox(height: 16),
 
         Text(
-          l.pasteAuthorizationCodeOrRedirectUrl,
+          widget.service == ServiceType.hikka
+              ? l.hikkaPasteRedirectUrl
+              : l.pasteAuthorizationCodeOrRedirectUrl,
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 8),
         TextField(
-          controller: _codeController,
+          controller: widget.service == ServiceType.hikka
+              ? _hikkaAuthorizationResultController
+              : _codeController,
           decoration: InputDecoration(
-            hintText: widget.service == ServiceType.shikimori
-                ? l.exampleAuthorizationCode
-                : l.localhostCodeExample,
+            hintText: switch (widget.service) {
+              ServiceType.shikimori => l.exampleAuthorizationCode,
+              ServiceType.hikka => l.hikkaRedirectUrlHint,
+              _ => l.localhostCodeExample,
+            },
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (_codeController.text.isNotEmpty)
+                if ((widget.service == ServiceType.hikka
+                        ? _hikkaAuthorizationResultController.text
+                        : _codeController.text)
+                    .isNotEmpty)
                   IconButton(
                     icon: const Icon(Icons.clear, size: 18),
-                    onPressed: () => setState(() => _codeController.clear()),
+                    onPressed: () => setState(() {
+                      if (widget.service == ServiceType.hikka) {
+                        _hikkaAuthorizationResultController.clear();
+                      } else {
+                        _codeController.clear();
+                      }
+                    }),
                   ),
                 IconButton(
                   tooltip: l.pasteFromClipboard,
                   icon: const Icon(Icons.paste_rounded, size: 20),
-                  onPressed: _pasteFromClipboard,
+                  onPressed: widget.service == ServiceType.hikka
+                      ? _pasteHikkaAuthorizationResult
+                      : _pasteFromClipboard,
                 ),
               ],
             ),
@@ -756,7 +829,12 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          onPressed: (_isLoading || _codeController.text.trim().isEmpty)
+          onPressed: (_isLoading ||
+                  (widget.service == ServiceType.hikka
+                          ? _hikkaAuthorizationResultController.text
+                          : _codeController.text)
+                      .trim()
+                      .isEmpty)
               ? null
               : _submitOAuth,
           icon: _isLoading && _hasOpenedBrowser
