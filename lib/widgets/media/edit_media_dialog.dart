@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:moesync/l10n/gen/app_localizations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +24,24 @@ class _EditMediaDialogState extends ConsumerState<EditMediaDialog> {
   final Map<ServiceType, String> _serviceStatusOverrides = {};
   final Map<ServiceType, int> _serviceProgressOverrides = {};
   bool _isServiceSettingsExpanded = false;
+  bool _isSaving = false;
+
+  Future<void> _waitForLibraryLoad() async {
+    if (!ref.read(mediaLibraryProvider).isLoading) return;
+
+    final completer = Completer<void>();
+    final subscription = ref.listenManual(mediaLibraryProvider, (_, next) {
+      if (!next.isLoading && !completer.isCompleted) {
+        completer.complete();
+      }
+    });
+    try {
+      if (!ref.read(mediaLibraryProvider).isLoading) return;
+      await completer.future;
+    } finally {
+      subscription.close();
+    }
+  }
 
   String _normalizeStatus(String status, bool isAnime) {
     final normalized = status.toLowerCase();
@@ -457,13 +477,18 @@ class _EditMediaDialogState extends ConsumerState<EditMediaDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
                     child: Text(l.cancel),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: _save,
-                    icon: const Icon(Icons.check),
+                    onPressed: _isSaving ? null : _save,
+                    icon: _isSaving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check),
                     label: Text(l.saveAndSync),
                   ),
                 ],
@@ -476,15 +501,21 @@ class _EditMediaDialogState extends ConsumerState<EditMediaDialog> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
     final l = AppLocalizations.of(context);
     final notifier = ref.read(mediaLibraryProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
-    final isTracked = ref
-        .read(mediaLibraryProvider)
-        .unifiedItems
-        .any((item) => sameUnifiedMediaItem(item, widget.item));
 
     try {
+      await _waitForLibraryLoad();
+      if (!mounted) return;
+
+      final isTracked = ref
+          .read(mediaLibraryProvider)
+          .unifiedItems
+          .any((item) => sameUnifiedMediaItem(item, widget.item));
+
       if (_status == 'not_on_list') {
         await notifier.removeItemFromAllServices(widget.item);
       } else if (isTracked) {
@@ -524,6 +555,8 @@ class _EditMediaDialogState extends ConsumerState<EditMediaDialog> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 }
