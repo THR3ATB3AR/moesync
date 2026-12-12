@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +11,7 @@ import 'storage_service.dart';
 class HikkaService {
   static const _authority = 'api.hikka.io';
   static const _pageSize = 100;
+  static const _rateLimitFallbackDelay = Duration(seconds: 30);
   static const _requestedScopes = [
     'read:user-details',
     'read:watchlist',
@@ -19,11 +22,18 @@ class HikkaService {
 
   final StorageService _storage;
   final http.Client _client;
+  final Duration minimumRequestInterval;
   final Map<String, String> _slugsByMediaId = {};
+  Future<void> _requestQueue = Future<void>.value();
+  DateTime? _lastRequestAt;
+  DateTime? _rateLimitedUntil;
   String? _usernameCache;
 
-  HikkaService(this._storage, {http.Client? client})
-    : _client = client ?? http.Client();
+  HikkaService(
+    this._storage, {
+    http.Client? client,
+    this.minimumRequestInterval = const Duration(seconds: 1),
+  }) : _client = client ?? http.Client();
 
   ServiceCredentials get _credentials =>
       _storage.getCredentials(ServiceType.hikka);
@@ -401,25 +411,91 @@ class HikkaService {
     String? token,
     bool authenticated = true,
   }) async {
-    final headers = <String, String>{
-      'Accept': 'application/json',
-      if (body != null) 'Content-Type': 'application/json',
-      if (authenticated) 'auth': token ?? _requireToken(),
-    };
-    final encodedBody = body == null ? null : jsonEncode(body);
-    final request = switch (method) {
-      'GET' => _client.get(uri, headers: headers),
-      'POST' => _client.post(uri, headers: headers, body: encodedBody),
-      'PUT' => _client.put(uri, headers: headers, body: encodedBody),
-      'DELETE' => _client.delete(uri, headers: headers),
-      _ => throw ArgumentError.value(method, 'method'),
-    };
-    final response = await request.timeout(const Duration(seconds: 30));
+    final response = await _enqueueRequest(() async {
+      await _waitForRequestSlot();
+      _lastRequestAt = DateTime.now();
+
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        if (body != null) 'Content-Type': 'application/json',
+        if (authenticated) 'auth': token ?? _requireToken(),
+      };
+      final encodedBody = body == null ? null : jsonEncode(body);
+      final request = switch (method) {
+        'GET' => _client.get(uri, headers: headers),
+        'POST' => _client.post(uri, headers: headers, body: encodedBody),
+        'PUT' => _client.put(uri, headers: headers, body: encodedBody),
+        'DELETE' => _client.delete(uri, headers: headers),
+        _ => throw ArgumentError.value(method, 'method'),
+      };
+      final response = await request.timeout(const Duration(seconds: 30));
+      if (response.statusCode == 429) {
+        final retryAfter = _parseRetryAfter(response.headers['retry-after']);
+        _rateLimitedUntil = DateTime.now().add(
+          retryAfter ?? _rateLimitFallbackDelay,
+        );
+      }
+      return response;
+    });
+
+    if (response.statusCode == 429) {
+      final delay = _rateLimitedUntil?.difference(DateTime.now());
+      final waitSeconds = delay == null || delay.isNegative
+          ? 0
+          : delay.inSeconds + (delay.inMilliseconds % 1000 == 0 ? 0 : 1);
+      throw Exception(
+        'Hikka rate limit exceeded (429). Requests are paused for at least '
+        '$waitSeconds seconds. ${_errorDetail(response.body)}',
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = _errorDetail(response.body);
       throw Exception('Hikka request failed (${response.statusCode}): $detail');
     }
     return response;
+  }
+
+  Future<http.Response> _enqueueRequest(
+    Future<http.Response> Function() request,
+  ) {
+    final completer = Completer<http.Response>();
+    _requestQueue = _requestQueue.then((_) async {
+      try {
+        completer.complete(await request());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> _waitForRequestSlot() async {
+    final now = DateTime.now();
+    final nextRequestAt = _lastRequestAt?.add(minimumRequestInterval);
+    DateTime? allowedAt = _rateLimitedUntil;
+    if (nextRequestAt != null &&
+        (allowedAt == null || nextRequestAt.isAfter(allowedAt))) {
+      allowedAt = nextRequestAt;
+    }
+    if (allowedAt != null && allowedAt.isAfter(now)) {
+      await Future<void>.delayed(allowedAt.difference(now));
+    }
+  }
+
+  Duration? _parseRetryAfter(String? value) {
+    final header = value?.trim();
+    if (header == null || header.isEmpty) return null;
+    final seconds = int.tryParse(header);
+    if (seconds != null) {
+      return Duration(seconds: seconds < 0 ? 0 : seconds);
+    }
+    try {
+      final retryAt = HttpDate.parse(header).toUtc();
+      final delay = retryAt.difference(DateTime.now().toUtc());
+      return delay.isNegative ? Duration.zero : delay;
+    } on FormatException {
+      return null;
+    }
   }
 
   Uri _uri(String path, {Map<String, String>? query}) =>

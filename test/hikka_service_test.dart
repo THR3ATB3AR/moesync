@@ -44,6 +44,7 @@ void main() {
     Env.setForTesting('HIKKA_CLIENT_ID', 'client-reference');
     final service = HikkaService(
       await createStorage(),
+      minimumRequestInterval: Duration.zero,
       client: MockClient((_) async {
         fail('Authorization must happen in Hikka in the browser.');
       }),
@@ -83,7 +84,11 @@ void main() {
       }
       return http.Response('not found', 404);
     });
-    final service = HikkaService(storage, client: client);
+    final service = HikkaService(
+      storage,
+      client: client,
+      minimumRequestInterval: Duration.zero,
+    );
 
     const requestId = '94b8f82a-5b7c-4a56-a21e-f597617f67f4';
     final credentials = await service.completeAuthorization(requestId);
@@ -152,7 +157,11 @@ void main() {
         ],
       });
     });
-    final service = HikkaService(storage, client: client);
+    final service = HikkaService(
+      storage,
+      client: client,
+      minimumRequestInterval: Duration.zero,
+    );
 
     final items = await service.fetchList(MediaType.anime);
 
@@ -200,7 +209,11 @@ void main() {
         ],
       });
     });
-    final service = HikkaService(storage, client: client);
+    final service = HikkaService(
+      storage,
+      client: client,
+      minimumRequestInterval: Duration.zero,
+    );
 
     final items = await service.fetchList(MediaType.manga);
 
@@ -222,7 +235,11 @@ void main() {
       }
       return jsonResponse({'success': true});
     });
-    final service = HikkaService(storage, client: client);
+    final service = HikkaService(
+      storage,
+      client: client,
+      minimumRequestInterval: Duration.zero,
+    );
 
     await service.updateItem(
       id: 1,
@@ -248,5 +265,68 @@ void main() {
     });
     expect(calls[2].method, 'DELETE');
     expect(calls[2].url.path, '/watch/cowboy-bebop-d572ee');
+  });
+
+  test(
+    'serializes requests and enforces the minimum request interval',
+    () async {
+      final storage = await createStorage();
+      await connect(storage);
+      final requestTimes = <DateTime>[];
+      final service = HikkaService(
+        storage,
+        minimumRequestInterval: const Duration(milliseconds: 25),
+        client: MockClient((_) async {
+          requestTimes.add(DateTime.now());
+          return jsonResponse({
+            'reference': 'user-id',
+            'username': 'hikka-user',
+          });
+        }),
+      );
+
+      await Future.wait([service.fetchProfile(), service.fetchProfile()]);
+
+      expect(requestTimes, hasLength(2));
+      expect(
+        requestTimes[1].difference(requestTimes[0]),
+        greaterThanOrEqualTo(const Duration(milliseconds: 24)),
+      );
+    },
+  );
+
+  test('does not retry a 429 response and accepts the next request', () async {
+    final storage = await createStorage();
+    await connect(storage);
+    var requestCount = 0;
+    final service = HikkaService(
+      storage,
+      minimumRequestInterval: Duration.zero,
+      client: MockClient((_) async {
+        requestCount++;
+        if (requestCount == 1) {
+          return http.Response(
+            'rate limit exceeded',
+            429,
+            headers: {'retry-after': '0'},
+          );
+        }
+        return jsonResponse({'reference': 'user-id', 'username': 'hikka-user'});
+      }),
+    );
+
+    await expectLater(
+      service.fetchProfile(),
+      throwsA(
+        isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('Hikka rate limit exceeded (429)'),
+        ),
+      ),
+    );
+    expect(requestCount, 1);
+    expect((await service.fetchProfile())['username'], 'hikka-user');
+    expect(requestCount, 2);
   });
 }
