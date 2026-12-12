@@ -428,6 +428,23 @@ class SyncEngine {
     return 0;
   }
 
+  String _normalizeHikkaSyncStatus(String status, MediaType mediaType) {
+    final normalizedStatus = status.toLowerCase();
+    if (normalizedStatus == 'complete') return 'completed';
+    if (normalizedStatus == 'plan_to_watch' ||
+        normalizedStatus == 'plan_to_read' ||
+        normalizedStatus == 'planned') {
+      return mediaType == MediaType.anime ? 'plan_to_watch' : 'plan_to_read';
+    }
+    if (normalizedStatus == 'watching' ||
+        normalizedStatus == 'reading' ||
+        normalizedStatus == 'repeating' ||
+        normalizedStatus == 'rereading') {
+      return mediaType == MediaType.anime ? 'watching' : 'reading';
+    }
+    return normalizedStatus;
+  }
+
   Future<List<SyncAction>> computeSyncActions({
     required ServiceType primaryService,
     required MediaType mediaType,
@@ -467,6 +484,18 @@ class SyncEngine {
       mediaType,
     );
     final primaryItems = allServiceItems[primaryService] ?? [];
+    int resolvePrimaryMalId(MediaItem item) {
+      final resolvedMalId =
+          (primaryService == ServiceType.mal ||
+              primaryService == ServiceType.shikimori)
+          ? item.id
+          : (item.malId != null && item.malId! > 0)
+          ? item.malId!
+          : (mediaType == MediaType.manga
+                ? (mangaMapping?.findMalId(primaryService, item.id) ?? 0)
+                : animeApi.findMalId(primaryService, item.id));
+      return manualMappingIndex.malIdFor(item) ?? resolvedMalId;
+    }
 
     if (primaryItems.isEmpty) return [];
 
@@ -531,18 +560,39 @@ class SyncEngine {
           (isServiceConnected(s) || allServiceItems[s]!.isNotEmpty);
     }).toList();
 
+    final hikkaAvailableMalIds = <int>{};
+    if (!onlyExisting && availableTargets.contains(ServiceType.hikka)) {
+      final hikkaItemsByMalId = targetByMalId[ServiceType.hikka]!;
+      final hikkaItemsByTitle = targetByTitle[ServiceType.hikka]!;
+      final hikkaItemsByManualGroup = targetByManualGroup[ServiceType.hikka]!;
+      final candidateMalIds = <int>{};
+      for (final item in primaryItems) {
+        final malId = resolvePrimaryMalId(item);
+        if (malId <= 0 || hikkaItemsByMalId.containsKey(malId)) continue;
+
+        final manualGroupKey = manualMappingIndex.groupKeyFor(item);
+        if (manualGroupKey != null &&
+            hikkaItemsByManualGroup.containsKey(manualGroupKey)) {
+          continue;
+        }
+        final cleanTitle = _normalizeTitle(item.title);
+        if (cleanTitle.isNotEmpty &&
+            hikkaItemsByTitle.containsKey(cleanTitle)) {
+          continue;
+        }
+        candidateMalIds.add(malId);
+      }
+
+      if (candidateMalIds.isNotEmpty) {
+        hikkaAvailableMalIds.addAll(
+          await hikka!.resolveAvailableMalIds(candidateMalIds, mediaType),
+        );
+      }
+    }
+
     for (final pItem in primaryItems) {
       final manualGroupKey = manualMappingIndex.groupKeyFor(pItem);
-      final resolvedPrimaryMalId =
-          (primaryService == ServiceType.mal ||
-              primaryService == ServiceType.shikimori)
-          ? pItem.id
-          : (pItem.malId != null && pItem.malId! > 0)
-          ? pItem.malId!
-          : (mediaType == MediaType.manga
-                ? (mangaMapping?.findMalId(primaryService, pItem.id) ?? 0)
-                : animeApi.findMalId(primaryService, pItem.id));
-      final pMalId = manualMappingIndex.malIdFor(pItem) ?? resolvedPrimaryMalId;
+      final pMalId = resolvePrimaryMalId(pItem);
 
       for (final targetSvc in availableTargets) {
         MediaItem? existingTarget = manualGroupKey == null
@@ -601,6 +651,11 @@ class SyncEngine {
             continue;
           }
 
+          if (targetSvc == ServiceType.hikka &&
+              !hikkaAvailableMalIds.contains(pMalId)) {
+            continue;
+          }
+
           final targetId = await resolveTargetId(
             malId: pMalId,
             targetService: targetSvc,
@@ -627,6 +682,9 @@ class SyncEngine {
                   pItem.status == 'watching')
               ? 'plan_to_watch'
               : pItem.status;
+          final statusForTarget = targetSvc == ServiceType.hikka
+              ? _normalizeHikkaSyncStatus(effectivePrimaryStatus, mediaType)
+              : effectivePrimaryStatus;
 
           actions.add(
             SyncAction(
@@ -636,7 +694,7 @@ class SyncEngine {
               title: pItem.title,
               posterImage: pItem.posterImage,
               mediaType: mediaType,
-              newStatus: effectivePrimaryStatus,
+              newStatus: statusForTarget,
               newScore: pItem.score,
               newProgress: effectivePrimaryProgress,
               isAdd: true,
@@ -679,7 +737,13 @@ class SyncEngine {
               ? 'plan_to_watch'
               : existingTarget.status;
 
-          final diffStatus = effectiveTargetStatus != effectivePrimaryStatus;
+          final statusForTarget = targetSvc == ServiceType.hikka
+              ? _normalizeHikkaSyncStatus(effectivePrimaryStatus, mediaType)
+              : effectivePrimaryStatus;
+          final statusForComparison = targetSvc == ServiceType.hikka
+              ? _normalizeHikkaSyncStatus(effectiveTargetStatus, mediaType)
+              : effectiveTargetStatus;
+          final diffStatus = statusForComparison != statusForTarget;
           final diffScore = existingTarget.score != pItem.score;
           final diffProgress = bothCompleted
               ? false
@@ -706,7 +770,7 @@ class SyncEngine {
                     ? pItem.posterImage
                     : existingTarget.posterImage,
                 mediaType: mediaType,
-                newStatus: effectivePrimaryStatus,
+                newStatus: statusForTarget,
                 newScore: pItem.score,
                 newProgress: effectiveNewProgress,
                 oldStatus: existingTarget.status,

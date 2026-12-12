@@ -24,6 +24,8 @@ class HikkaService {
   final http.Client _client;
   final Duration minimumRequestInterval;
   final Map<String, String> _slugsByMediaId = {};
+  final Map<String, int> _totalProgressByMediaId = {};
+  final Map<String, bool> _malIdAvailability = {};
   Future<void> _requestQueue = Future<void>.value();
   DateTime? _lastRequestAt;
   DateTime? _rateLimitedUntil;
@@ -47,6 +49,8 @@ class HikkaService {
 
   void clearCache() {
     _slugsByMediaId.clear();
+    _totalProgressByMediaId.clear();
+    _malIdAvailability.clear();
     _usernameCache = null;
   }
 
@@ -185,6 +189,73 @@ class HikkaService {
     return items;
   }
 
+  Future<Set<int>> resolveAvailableMalIds(
+    Iterable<int> malIds,
+    MediaType type,
+  ) async {
+    final requestedIds = malIds.where((id) => id > 0).toSet();
+    if (requestedIds.isEmpty) return {};
+
+    final availableIds = requestedIds
+        .where((id) => _malIdAvailability[_mediaKey(id, type)] == true)
+        .toSet();
+    final idsToResolve = requestedIds
+        .where((id) => !_malIdAvailability.containsKey(_mediaKey(id, type)))
+        .toList();
+    if (idsToResolve.isEmpty) return availableIds;
+
+    final contentType = type == MediaType.anime ? 'anime' : 'manga';
+    for (var start = 0; start < idsToResolve.length; start += 500) {
+      final batch = idsToResolve.skip(start).take(500).toList();
+      final response = await _send(
+        'POST',
+        _uri('/integrations/mal/$contentType'),
+        body: {'mal_ids': batch},
+        authenticated: false,
+      );
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) {
+        throw const FormatException(
+          'Hikka MAL content list response is not a list.',
+        );
+      }
+
+      final batchIds = batch.toSet();
+      final contentByMalId = <int, Map<String, dynamic>>{};
+      for (final entry in decoded) {
+        if (entry == null) continue;
+        if (entry is! Map<String, dynamic>) {
+          throw const FormatException(
+            'Hikka MAL content list contains an invalid entry.',
+          );
+        }
+        final malId = _intValue(entry['mal_id']);
+        final slug = entry['slug'];
+        if (malId == null ||
+            !batchIds.contains(malId) ||
+            slug is! String ||
+            slug.isEmpty) {
+          continue;
+        }
+        contentByMalId[malId] = entry;
+      }
+
+      for (final id in batch) {
+        _malIdAvailability[_mediaKey(id, type)] = contentByMalId.containsKey(
+          id,
+        );
+      }
+      for (final entry in contentByMalId.entries) {
+        final malId = entry.key;
+        availableIds.add(malId);
+        _malIdAvailability[_mediaKey(malId, type)] = true;
+        _slugsByMediaId[_mediaKey(malId, type)] = entry.value['slug'] as String;
+        _cacheTotalProgress(malId, malId, type, entry.value);
+      }
+    }
+    return availableIds;
+  }
+
   Future<void> updateItem({
     required int id,
     required MediaType type,
@@ -201,6 +272,13 @@ class HikkaService {
       slug: slug,
     );
     final normalizedStatus = _toHikkaStatus(status, type);
+    final targetTotalProgress =
+        _totalProgressByMediaId[_mediaKey(id, type)] ??
+        (malId > 0 ? _totalProgressByMediaId[_mediaKey(malId, type)] : null);
+    final normalizedProgress =
+        targetTotalProgress != null && targetTotalProgress > 0
+        ? progress.clamp(0, targetTotalProgress)
+        : progress.clamp(0, 10000);
     final path = type == MediaType.anime
         ? '/watch/${Uri.encodeComponent(resolvedSlug)}'
         : '/read/manga/${Uri.encodeComponent(resolvedSlug)}';
@@ -211,9 +289,9 @@ class HikkaService {
         'status': normalizedStatus,
         'score': score.clamp(0, 10),
         if (type == MediaType.anime)
-          'episodes': progress.clamp(0, 10000)
+          'episodes': normalizedProgress
         else
-          'chapters': progress.clamp(0, 10000),
+          'chapters': normalizedProgress,
       },
     );
   }
@@ -284,6 +362,7 @@ class HikkaService {
       );
     }
     final data = await _fetchContentByMalId(lookupId, type);
+    _cacheTotalProgress(id, lookupId, type, data);
     final resolvedSlug = data['slug'];
     if (resolvedSlug is! String || resolvedSlug.isEmpty) {
       throw const FormatException('Hikka MAL lookup response has no slug.');
@@ -304,6 +383,20 @@ class HikkaService {
       authenticated: false,
     );
     return _decodeObject(response, 'resolve MAL ID');
+  }
+
+  void _cacheTotalProgress(
+    int id,
+    int malId,
+    MediaType type,
+    Map<String, dynamic> content,
+  ) {
+    final totalProgress = _intValue(
+      type == MediaType.anime ? content['episodes_total'] : content['chapters'],
+    );
+    if (totalProgress == null || totalProgress <= 0) return;
+    _totalProgressByMediaId[_mediaKey(id, type)] = totalProgress;
+    _totalProgressByMediaId[_mediaKey(malId, type)] = totalProgress;
   }
 
   MediaItem _parseListEntry(Map<String, dynamic> entry, MediaType type) {
@@ -334,6 +427,12 @@ class HikkaService {
     ]);
     final startDate = _dateTime(entry['start_date']);
     final endDate = _dateTime(entry['end_date']);
+    final totalProgress = _intValue(
+      type == MediaType.anime ? content['episodes_total'] : content['chapters'],
+    );
+    if (totalProgress != null && totalProgress > 0) {
+      _totalProgressByMediaId[_mediaKey(id, type)] = totalProgress;
+    }
 
     return MediaItem(
       id: id,
@@ -351,11 +450,7 @@ class HikkaService {
             type == MediaType.anime ? entry['episodes'] : entry['chapters'],
           ) ??
           0,
-      totalProgress: _intValue(
-        type == MediaType.anime
-            ? content['episodes_total']
-            : content['chapters'],
-      ),
+      totalProgress: totalProgress,
       mediaFormat: _nullableText(content['media_type']),
       releaseSeason: _nullableText(content['season']),
       releaseYear: _intValue(content['year']),
@@ -532,6 +627,8 @@ class HikkaService {
     if (status == 'plan_to_watch' || status == 'plan_to_read') {
       return 'planned';
     }
+    if (status == 'watching' && type == MediaType.manga) return 'reading';
+    if (status == 'reading' && type == MediaType.anime) return 'watching';
     if (status == 'repeating' || status == 'rereading') {
       return type == MediaType.anime ? 'watching' : 'reading';
     }

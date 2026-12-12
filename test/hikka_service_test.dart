@@ -4,10 +4,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moesync/models/media_item.dart';
+import 'package:moesync/services/anilist_service.dart';
+import 'package:moesync/services/anime_api_mapping_service.dart';
 import 'package:moesync/services/env.dart';
 import 'package:moesync/services/hikka_service.dart';
+import 'package:moesync/services/kitsu_service.dart';
+import 'package:moesync/services/mal_service.dart';
+import 'package:moesync/services/shikimori_service.dart';
+import 'package:moesync/services/simkl_service.dart';
 import 'package:moesync/services/storage_service.dart';
+import 'package:moesync/services/sync_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _MangaSourceService extends MalService {
+  _MangaSourceService(super.storage, this.items);
+
+  final List<MediaItem> items;
+
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<List<MediaItem>> fetchList(
+    MediaType type, {
+    String? status,
+    int? limit,
+  }) async => items;
+}
+
+class _NoopAnimeApiMappingService extends AnimeApiMappingService {
+  _NoopAnimeApiMappingService(super.storage);
+
+  @override
+  Future<void> initialize() async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -224,6 +254,104 @@ void main() {
     expect(items.single.externalId, 'monster-54bb37');
   });
 
+  test('clamps anime updates to the Hikka episode total', () async {
+    final storage = await createStorage();
+    await connect(storage);
+    http.Request? updateRequest;
+    final service = HikkaService(
+      storage,
+      minimumRequestInterval: Duration.zero,
+      client: MockClient((request) async {
+        if (request.url.path == '/watch/test-user/list') {
+          return jsonResponse({
+            'pagination': {'page': 1, 'pages': 1, 'total': 1},
+            'list': [
+              {
+                'status': 'watching',
+                'episodes': 2,
+                'score': 0,
+                'anime': {
+                  'mal_id': 1,
+                  'slug': 'youjo-senki-example',
+                  'title_en': 'Youjo Shenki',
+                  'episodes_total': 12,
+                },
+              },
+            ],
+          });
+        }
+        updateRequest = request;
+        return jsonResponse({'success': true});
+      }),
+    );
+
+    await service.fetchList(MediaType.anime);
+    await service.updateItem(
+      id: 1,
+      malId: 1,
+      type: MediaType.anime,
+      status: 'watching',
+      score: 0,
+      progress: 30,
+      slug: 'youjo-senki-example',
+    );
+
+    expect(jsonDecode(updateRequest!.body)['episodes'], 12);
+  });
+
+  test(
+    'resolves supported MAL IDs in bulk and reuses their Hikka slug',
+    () async {
+      final storage = await createStorage();
+      await connect(storage);
+      final requests = <http.Request>[];
+      final service = HikkaService(
+        storage,
+        minimumRequestInterval: Duration.zero,
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path == '/integrations/mal/anime') {
+            expect(request.method, 'POST');
+            expect(jsonDecode(request.body)['mal_ids'], [101, 999999]);
+            return jsonResponse([
+              {
+                'mal_id': 101,
+                'slug': 'mapped-hikka-anime',
+                'episodes_total': 12,
+              },
+            ]);
+          }
+          expect(request.method, 'PUT');
+          expect(request.url.path, '/watch/mapped-hikka-anime');
+          return jsonResponse({'success': true});
+        }),
+      );
+
+      final availableIds = await service.resolveAvailableMalIds([
+        101,
+        999999,
+      ], MediaType.anime);
+      expect(availableIds, {101});
+      expect(
+        await service.resolveAvailableMalIds([101, 999999], MediaType.anime),
+        {101},
+      );
+      expect(requests, hasLength(1));
+
+      await service.updateItem(
+        id: 101,
+        malId: 101,
+        type: MediaType.anime,
+        status: 'watching',
+        score: 7,
+        progress: 20,
+      );
+
+      expect(requests, hasLength(2));
+      expect(jsonDecode(requests.last.body)['episodes'], 12);
+    },
+  );
+
   test('resolves MAL IDs for updates and deletes by Hikka slug', () async {
     final storage = await createStorage();
     await connect(storage);
@@ -265,6 +393,116 @@ void main() {
     });
     expect(calls[2].method, 'DELETE');
     expect(calls[2].url.path, '/watch/cowboy-bebop-d572ee');
+  });
+
+  test(
+    'normalizes watching and reading statuses for the target media type',
+    () async {
+      final storage = await createStorage();
+      await connect(storage);
+      final updateBodies = <Map<String, dynamic>>[];
+      final service = HikkaService(
+        storage,
+        minimumRequestInterval: Duration.zero,
+        client: MockClient((request) async {
+          updateBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return jsonResponse({'success': true});
+        }),
+      );
+
+      await service.updateItem(
+        id: 1,
+        type: MediaType.manga,
+        status: 'watching',
+        score: 0,
+        progress: 5,
+        slug: 'manga-example',
+      );
+      await service.updateItem(
+        id: 2,
+        type: MediaType.anime,
+        status: 'reading',
+        score: 0,
+        progress: 5,
+        slug: 'anime-example',
+      );
+
+      expect(updateBodies[0]['status'], 'reading');
+      expect(updateBodies[1]['status'], 'watching');
+    },
+  );
+
+  test('does not resync equivalent manga statuses to Hikka', () async {
+    final storage = await createStorage();
+    await connect(storage);
+    final sourceItems = [
+      const MediaItem(
+        id: 101,
+        malId: 101,
+        title: 'Manga one',
+        status: 'watching',
+        score: 0,
+        progress: 182,
+        posterImage: '',
+        service: ServiceType.mal,
+        mediaType: MediaType.manga,
+      ),
+      const MediaItem(
+        id: 102,
+        malId: 102,
+        title: 'Manga two',
+        status: 'rereading',
+        score: 0,
+        progress: 182,
+        posterImage: '',
+        service: ServiceType.mal,
+        mediaType: MediaType.manga,
+      ),
+    ];
+    final hikka = HikkaService(
+      storage,
+      minimumRequestInterval: Duration.zero,
+      client: MockClient((request) async {
+        expect(request.url.path, '/read/manga/test-user/list');
+        return jsonResponse({
+          'pagination': {'page': 1, 'pages': 1, 'total': 2},
+          'list': [
+            for (final item in sourceItems)
+              {
+                'status': 'reading',
+                'chapters': item.progress,
+                'score': item.score,
+                'content': {
+                  'mal_id': item.malId,
+                  'slug': 'manga-${item.id}',
+                  'title_en': item.title,
+                  'chapters': 200,
+                  'media_type': 'manga',
+                },
+              },
+          ],
+        });
+      }),
+    );
+    final engine = SyncEngine(
+      mal: _MangaSourceService(storage, sourceItems),
+      anilist: AnilistService(storage),
+      kitsu: KitsuService(storage),
+      shikimori: ShikimoriService(storage),
+      simkl: SimklService(storage),
+      animeApi: _NoopAnimeApiMappingService(storage),
+      hikka: hikka,
+    );
+
+    final actions = await engine.computeSyncActions(
+      primaryService: ServiceType.mal,
+      mediaType: MediaType.manga,
+    );
+
+    expect(
+      actions.where((action) => action.targetService == ServiceType.hikka),
+      isEmpty,
+    );
   });
 
   test(
