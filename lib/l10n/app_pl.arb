@@ -125,6 +125,7 @@
   "manage": "Zarządzaj",
   "connectedServices": "Połączone usługi",
   "serviceConnected": "${serviceName} (połączono)",
+  "serviceLoading": "${serviceName} (wczytywanie/logowanie...)",
   "serviceNotConnected": "${serviceName} (nie połączono)",
   "viewAll": "Wyświetl wszystkie",
   "addToList": "Dodaj do listy",

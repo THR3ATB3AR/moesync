@@ -416,6 +416,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String serviceLoading(Object serviceName) {
+    return '\$$serviceName (Cargando/Iniciando sesión...)';
+  }
+
+  @override
   String serviceNotConnected(Object serviceName) {
     return '\$$serviceName (no conectado)';
   }

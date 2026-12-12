@@ -377,11 +377,19 @@ final mediaDetailServiceProvider = Provider<MediaDetailService>((ref) {
 
 class AuthState {
   final Map<ServiceType, ServiceCredentials> credentials;
-  const AuthState({required this.credentials});
+  final Set<ServiceType> authenticatingServices;
+
+  const AuthState({
+    required this.credentials,
+    this.authenticatingServices = const {},
+  });
 
   bool isConnected(ServiceType service) =>
       credentials[service]?.isConnected == true ||
       (credentials[service]?.accessToken?.isNotEmpty ?? false);
+
+  bool isAuthenticating(ServiceType service) =>
+      authenticatingServices.contains(service);
 
   int get connectedCount =>
       ServiceType.values.where((s) => isConnected(s)).length;
@@ -396,7 +404,10 @@ class AuthNotifier extends Notifier<AuthState> {
         state.credentials,
       );
       updated[s] = c;
-      state = AuthState(credentials: updated);
+      state = AuthState(
+        credentials: updated,
+        authenticatingServices: state.authenticatingServices,
+      );
     }
 
     storage.addCredentialsListener(listener);
@@ -419,7 +430,10 @@ class AuthNotifier extends Notifier<AuthState> {
       state.credentials,
     );
     updated[service] = creds;
-    state = AuthState(credentials: updated);
+    state = AuthState(
+      credentials: updated,
+      authenticatingServices: state.authenticatingServices,
+    );
   }
 
   Future<void> disconnect(ServiceType service) async {
@@ -444,7 +458,23 @@ class AuthNotifier extends Notifier<AuthState> {
       state.credentials,
     );
     updated[service] = storage.getCredentials(service);
-    state = AuthState(credentials: updated);
+    state = AuthState(
+      credentials: updated,
+      authenticatingServices: state.authenticatingServices,
+    );
+  }
+
+  void setAuthenticating(ServiceType service, bool isAuthenticating) {
+    final updated = Set<ServiceType>.from(state.authenticatingServices);
+    if (isAuthenticating) {
+      updated.add(service);
+    } else {
+      updated.remove(service);
+    }
+    state = AuthState(
+      credentials: state.credentials,
+      authenticatingServices: updated,
+    );
   }
 
   Future<void> disconnectAll() async {
@@ -461,6 +491,7 @@ class AuthNotifier extends Notifier<AuthState> {
       credentials: {
         for (final s in ServiceType.values) s: storage.getCredentials(s),
       },
+      authenticatingServices: state.authenticatingServices,
     );
   }
 }
@@ -478,6 +509,7 @@ class MediaLibraryState {
   final List<UnifiedMediaItem> unifiedItems;
   final String? errorMessage;
   final Map<ServiceType, String> serviceErrors;
+  final Set<ServiceType> loadingServices;
   final Map<(MediaType, int), int> pendingProgressDeltas;
 
   const MediaLibraryState({
@@ -489,6 +521,7 @@ class MediaLibraryState {
     this.unifiedItems = const [],
     this.errorMessage,
     this.serviceErrors = const {},
+    this.loadingServices = const {},
     this.pendingProgressDeltas = const {},
   });
 
@@ -502,6 +535,7 @@ class MediaLibraryState {
     List<UnifiedMediaItem>? unifiedItems,
     String? errorMessage,
     Map<ServiceType, String>? serviceErrors,
+    Set<ServiceType>? loadingServices,
     Map<(MediaType, int), int>? pendingProgressDeltas,
   }) {
     return MediaLibraryState(
@@ -515,6 +549,7 @@ class MediaLibraryState {
       unifiedItems: unifiedItems ?? this.unifiedItems,
       errorMessage: errorMessage,
       serviceErrors: serviceErrors ?? this.serviceErrors,
+      loadingServices: loadingServices ?? this.loadingServices,
       pendingProgressDeltas:
           pendingProgressDeltas ?? this.pendingProgressDeltas,
     );
@@ -548,6 +583,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
   final Map<(MediaType, int), Timer> _progressUpdateTimers = {};
   final Map<(MediaType, int), int> _progressBeforeChanges = {};
   final Map<(MediaType, int), UnifiedMediaItem> _itemsBeingUpdated = {};
+  final Map<ServiceType, int> _serviceLoadingCounts = {};
 
   @override
   MediaLibraryState build() {
@@ -571,26 +607,52 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
           MediaType.anime,
           forceRefresh: forceRefresh,
           errorsOut: animeErrors,
+          onServiceLoading: _updateServiceLoading,
           onItemsLoaded: (items) => _updateItemsForType(MediaType.anime, items),
         ),
         engine.buildUnifiedList(
           MediaType.manga,
           forceRefresh: forceRefresh,
           errorsOut: mangaErrors,
+          onServiceLoading: _updateServiceLoading,
           onItemsLoaded: (items) => _updateItemsForType(MediaType.manga, items),
         ),
       ]);
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         unifiedItems: [...results[0], ...results[1]],
         serviceErrors: {...animeErrors, ...mangaErrors},
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'Failed to load library: $e',
       );
     }
+  }
+
+  void _updateServiceLoading(ServiceType service, bool isLoading) {
+    if (!ref.mounted) return;
+    if (isLoading) {
+      _serviceLoadingCounts.update(
+        service,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    } else {
+      final count = _serviceLoadingCounts[service] ?? 0;
+      if (count <= 1) {
+        _serviceLoadingCounts.remove(service);
+      } else {
+        _serviceLoadingCounts[service] = count - 1;
+      }
+    }
+
+    state = state.copyWith(
+      loadingServices: Set<ServiceType>.from(_serviceLoadingCounts.keys),
+    );
   }
 
   void _updateItemsForType(MediaType type, List<UnifiedMediaItem> items) {

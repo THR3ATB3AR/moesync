@@ -425,13 +425,9 @@ class MediaDiscoveryCard extends ConsumerWidget {
     final statusEntry = libraryEntry?.services.values.firstOrNull;
     final score = item.malScore;
     final radius = BorderRadius.circular(14);
-    final cachedServices = item.mediaType == MediaType.anime
-        ? ref
-              .watch(animeApiMappingServiceProvider)
-              .findMappedServices(item.malId)
-        : ref.watch(mangaMappingServiceProvider).findMappedServices(item.malId);
-    final displayServices = {...item.services.keys, ...cachedServices}.toList()
-      ..sort((first, second) => first.index.compareTo(second.index));
+    final displayServices =
+        (libraryEntry?.services.keys ?? const <ServiceType>[]).toList()
+          ..sort((first, second) => first.index.compareTo(second.index));
 
     return InkWell(
       borderRadius: radius,

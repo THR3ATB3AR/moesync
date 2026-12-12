@@ -170,6 +170,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
       _errorMessage = null;
     });
 
+    final authNotifier = ref.read(authProvider.notifier);
+    authNotifier.setAuthenticating(widget.service, true);
     try {
       ServiceCredentials creds;
       switch (widget.service) {
@@ -221,6 +223,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
+    } finally {
+      authNotifier.setAuthenticating(widget.service, false);
     }
   }
 
@@ -240,6 +244,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
       _isLoading = true;
       _errorMessage = null;
     });
+    final authNotifier = ref.read(authProvider.notifier);
+    authNotifier.setAuthenticating(widget.service, true);
     try {
       final credentials = await ref
           .read(hikkaServiceProvider)
@@ -252,6 +258,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
+    } finally {
+      authNotifier.setAuthenticating(widget.service, false);
     }
   }
 
@@ -281,6 +289,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
       _errorMessage = null;
     });
 
+    final authNotifier = ref.read(authProvider.notifier);
+    authNotifier.setAuthenticating(widget.service, true);
     try {
       final creds = await oauth.loginKitsu(
         usernameOrEmail: username,
@@ -294,6 +304,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
+    } finally {
+      authNotifier.setAuthenticating(widget.service, false);
     }
   }
 
@@ -313,6 +325,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
       _errorMessage = null;
     });
 
+    final authNotifier = ref.read(authProvider.notifier);
+    authNotifier.setAuthenticating(widget.service, true);
     try {
       final creds = await ref
           .read(mangaupdatesServiceProvider)
@@ -325,6 +339,8 @@ class _OAuthDialogState extends ConsumerState<OAuthDialog> {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
+    } finally {
+      authNotifier.setAuthenticating(widget.service, false);
     }
   }
 

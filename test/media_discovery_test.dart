@@ -133,9 +133,7 @@ void main() {
     expect(mapping.findMappedServices(100), isEmpty);
   });
 
-  testWidgets('discovery card shows services from cached manga mappings', (
-    tester,
-  ) async {
+  testWidgets('discovery card hides off-list mapped services', (tester) async {
     await storage.saveMangaMappingCache(
       jsonEncode([
         {
@@ -181,7 +179,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(ServiceBadgeChip), findsNWidgets(5));
+    expect(find.byType(ServiceBadgeChip), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -453,7 +451,7 @@ void main() {
     expect(find.text('Shared anime'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
     expect(find.byIcon(Icons.play_circle_fill_rounded), findsOneWidget);
-    expect(find.byType(ServiceBadgeChip), findsNWidgets(2));
+    expect(find.byType(ServiceBadgeChip), findsOneWidget);
     expect(find.textContaining('Episode'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -486,6 +484,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.play_circle_fill_rounded), findsNothing);
     expect(find.byIcon(Icons.bookmark_add_rounded), findsNothing);
+    expect(find.byType(ServiceBadgeChip), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

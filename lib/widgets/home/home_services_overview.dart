@@ -23,6 +23,10 @@ class HomeServicesOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final serviceErrors = ref.watch(serviceErrorsProvider);
+    final loadingServices = ref.watch(
+      mediaLibraryProvider.select((state) => state.loadingServices),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -47,7 +51,8 @@ class HomeServicesOverview extends StatelessWidget {
           child: Row(
             children: ServiceType.values.map((s) {
               final connected = auth.isConnected(s);
-              final serviceErrors = ref.watch(serviceErrorsProvider);
+              final isLoading =
+                  auth.isAuthenticating(s) || loadingServices.contains(s);
               final hasError = connected && serviceErrors.containsKey(s);
               final errorMsg = serviceErrors[s];
 
@@ -63,6 +68,13 @@ class HomeServicesOverview extends StatelessWidget {
                   alpha: 0.35,
                 );
                 textColor = theme.colorScheme.error;
+              } else if (isLoading) {
+                dotColor = theme.colorScheme.tertiary;
+                borderColor = theme.colorScheme.tertiary.withValues(alpha: 0.8);
+                bgColor = theme.colorScheme.tertiaryContainer.withValues(
+                  alpha: 0.5,
+                );
+                textColor = theme.colorScheme.onTertiaryContainer;
               } else if (connected) {
                 dotColor = Colors.green;
                 borderColor = theme.colorScheme.secondary;
@@ -75,16 +87,25 @@ class HomeServicesOverview extends StatelessWidget {
                 textColor = theme.colorScheme.onSurfaceVariant;
               }
 
+              final String tooltipMessage;
+              if (hasError) {
+                tooltipMessage = '${s.displayName}: $errorMsg';
+              } else if (isLoading) {
+                tooltipMessage = AppLocalizations.of(
+                  context,
+                ).serviceLoading(s.displayName);
+              } else if (connected) {
+                tooltipMessage = AppLocalizations.of(
+                  context,
+                ).serviceConnected(s.displayName);
+              } else {
+                tooltipMessage = AppLocalizations.of(
+                  context,
+                ).serviceNotConnected(s.displayName);
+              }
+
               return Tooltip(
-                message: hasError
-                    ? '${s.displayName}: $errorMsg'
-                    : (connected
-                          ? AppLocalizations.of(
-                              context,
-                            ).serviceConnected(s.displayName)
-                          : AppLocalizations.of(
-                              context,
-                            ).serviceNotConnected(s.displayName)),
+                message: tooltipMessage,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => showDialog(
@@ -110,6 +131,15 @@ class HomeServicesOverview extends StatelessWidget {
                             Icons.error_outline_rounded,
                             size: 12,
                             color: dotColor,
+                          )
+                        else if (isLoading)
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: dotColor,
+                            ),
                           )
                         else
                           Container(

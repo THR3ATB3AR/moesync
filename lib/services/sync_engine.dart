@@ -78,6 +78,8 @@ class SyncEngine {
     MediaType type, {
     Map<ServiceType, String>? errorsOut,
     bool forceRefresh = false,
+    FutureOr<void> Function(ServiceType service, bool isLoading)?
+    onServiceLoading,
     FutureOr<void> Function(ServiceType service, List<MediaItem> items)?
     onServiceLoaded,
   }) async {
@@ -91,17 +93,22 @@ class SyncEngine {
       Future<List<MediaItem>> Function() fetch,
     ) {
       futures.add(() async {
-        late final List<MediaItem> items;
+        await onServiceLoading?.call(service, true);
         try {
-          items = await fetch();
-        } catch (e) {
-          debugPrint('Failed to fetch ${service.displayName}: $e');
-          errors[service] = e.toString().replaceFirst('Exception: ', '');
-          return;
-        }
+          late final List<MediaItem> items;
+          try {
+            items = await fetch();
+          } catch (e) {
+            debugPrint('Failed to fetch ${service.displayName}: $e');
+            errors[service] = e.toString().replaceFirst('Exception: ', '');
+            return;
+          }
 
-        results[service] = items;
-        await onServiceLoaded?.call(service, items);
+          results[service] = items;
+          await onServiceLoaded?.call(service, items);
+        } finally {
+          await onServiceLoading?.call(service, false);
+        }
       }());
     }
 
@@ -149,6 +156,8 @@ class SyncEngine {
     MediaType type, {
     bool forceRefresh = false,
     Map<ServiceType, String>? errorsOut,
+    FutureOr<void> Function(ServiceType service, bool isLoading)?
+    onServiceLoading,
     FutureOr<void> Function(List<UnifiedMediaItem> items)? onItemsLoaded,
   }) async {
     final shouldBatchMangaMappings =
@@ -162,6 +171,7 @@ class SyncEngine {
         type,
         forceRefresh: forceRefresh,
         errorsOut: errorsOut,
+        onServiceLoading: onServiceLoading,
         onItemsLoaded: onItemsLoaded,
       );
     } finally {
@@ -175,6 +185,8 @@ class SyncEngine {
     MediaType type, {
     required bool forceRefresh,
     Map<ServiceType, String>? errorsOut,
+    FutureOr<void> Function(ServiceType service, bool isLoading)?
+    onServiceLoading,
     FutureOr<void> Function(List<UnifiedMediaItem> items)? onItemsLoaded,
   }) async {
     final mappingFutures = <Future<void>>[animeApi.initialize()];
@@ -190,6 +202,7 @@ class SyncEngine {
         type,
         errorsOut: errorsOut,
         forceRefresh: forceRefresh,
+        onServiceLoading: onServiceLoading,
         onServiceLoaded: (service, items) {
           if (onItemsLoaded == null) return Future<void>.value();
 

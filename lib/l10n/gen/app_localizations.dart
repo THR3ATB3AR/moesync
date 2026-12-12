@@ -853,6 +853,12 @@ abstract class AppLocalizations {
   /// **'\${serviceName} (Connected)'**
   String serviceConnected(Object serviceName);
 
+  /// No description provided for @serviceLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'\${serviceName} (Loading/Logging in...)'**
+  String serviceLoading(Object serviceName);
+
   /// No description provided for @serviceNotConnected.
   ///
   /// In en, this message translates to:

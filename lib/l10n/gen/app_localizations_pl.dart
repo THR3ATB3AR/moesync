@@ -415,6 +415,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String serviceLoading(Object serviceName) {
+    return '\$$serviceName (wczytywanie/logowanie...)';
+  }
+
+  @override
   String serviceNotConnected(Object serviceName) {
     return '\$$serviceName (nie połączono)';
   }

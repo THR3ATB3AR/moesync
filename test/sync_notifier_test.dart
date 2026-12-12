@@ -114,6 +114,51 @@ void main() {
       expect(container.read(syncProvider).pendingActions, [secondAction]);
     },
   );
+
+  test(
+    'keeps a service loading until both anime and manga lists finish',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(await SharedPreferences.getInstance());
+      final engine = _DelayedLibraryEngine(storage);
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          syncEngineProvider.overrideWithValue(engine),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final finished = Completer<void>();
+      final subscription = container.listen(mediaLibraryProvider, (
+        previous,
+        next,
+      ) {
+        if (previous?.isLoading == true &&
+            !next.isLoading &&
+            next.loadingServices.isEmpty &&
+            !finished.isCompleted) {
+          finished.complete();
+        }
+      });
+      addTearDown(subscription.close);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(mediaLibraryProvider).loadingServices, {
+        ServiceType.mal,
+      });
+
+      engine.lists[MediaType.anime]!.complete([]);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(mediaLibraryProvider).loadingServices, {
+        ServiceType.mal,
+      });
+
+      engine.lists[MediaType.manga]!.complete([]);
+      await finished.future.timeout(const Duration(seconds: 1));
+      expect(container.read(mediaLibraryProvider).loadingServices, isEmpty);
+    },
+  );
 }
 
 SyncAction _action(MediaType mediaType) => SyncAction(
@@ -183,5 +228,41 @@ class _ControlledSyncEngine extends SyncEngine {
     final result = Completer<bool>();
     executionResults.add(result);
     return result.future;
+  }
+}
+
+class _DelayedLibraryEngine extends SyncEngine {
+  _DelayedLibraryEngine(StorageService storage)
+    : super(
+        mal: MalService(storage),
+        anilist: AnilistService(storage),
+        kitsu: KitsuService(storage),
+        shikimori: ShikimoriService(storage),
+        simkl: SimklService(storage),
+        animeApi: AnimeApiMappingService(storage),
+      );
+
+  final Map<MediaType, Completer<List<UnifiedMediaItem>>> lists = {
+    MediaType.anime: Completer<List<UnifiedMediaItem>>(),
+    MediaType.manga: Completer<List<UnifiedMediaItem>>(),
+  };
+
+  @override
+  Future<List<UnifiedMediaItem>> buildUnifiedList(
+    MediaType type, {
+    bool forceRefresh = false,
+    Map<ServiceType, String>? errorsOut,
+    FutureOr<void> Function(ServiceType service, bool isLoading)?
+    onServiceLoading,
+    FutureOr<void> Function(List<UnifiedMediaItem> items)? onItemsLoaded,
+  }) async {
+    await onServiceLoading?.call(ServiceType.mal, true);
+    try {
+      final items = await lists[type]!.future;
+      await onItemsLoaded?.call(items);
+      return items;
+    } finally {
+      await onServiceLoading?.call(ServiceType.mal, false);
+    }
   }
 }
