@@ -20,11 +20,18 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
   MediaType _mediaType = MediaType.anime;
   _MappingMode _mode = _MappingMode.suggestions;
   String _query = '';
+  final TextEditingController _searchController = TextEditingController();
   Set<String> _selectedItems = {};
   Set<String> _selectedSuggestions = {};
   String? _cachedSuggestionKey;
   List<SuggestedMediaMapping> _cachedSuggestions = const [];
   bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   String _itemKey(UnifiedMediaItem item) {
     final keys =
@@ -408,6 +415,7 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
                 const SizedBox(height: 12),
                 if (_mode != _MappingMode.saved)
                   TextField(
+                    controller: _searchController,
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded),
                       hintText: localizations.searchMediaLibrary,
@@ -415,7 +423,10 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
                       suffixIcon: _query.isEmpty
                           ? null
                           : IconButton(
-                              onPressed: () => setState(() => _query = ''),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
                               icon: const Icon(Icons.close_rounded),
                             ),
                     ),

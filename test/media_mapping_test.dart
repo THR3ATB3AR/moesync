@@ -1,6 +1,11 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moesync/l10n/gen/app_localizations.dart';
 import 'package:moesync/models/media_item.dart';
 import 'package:moesync/models/media_mapping.dart';
+import 'package:moesync/providers/providers.dart';
+import 'package:moesync/screens/media_mappings_screen.dart';
 import 'package:moesync/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -178,6 +183,42 @@ void main() {
     ]);
     expect(storage.getManualMediaMappings().single.members, hasLength(3));
   });
+
+  testWidgets('clear button clears the visible search field', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          mediaLibraryProvider.overrideWith(_EmptyMediaLibraryNotifier.new),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaMappingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final searchField = find.byType(TextField);
+    await tester.enterText(searchField, 'search query');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(searchField).controller!.text,
+      'search query',
+    );
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
+  });
+}
+
+class _EmptyMediaLibraryNotifier extends MediaLibraryNotifier {
+  @override
+  MediaLibraryState build() => const MediaLibraryState();
 }
 
 MediaItem _mediaItem({
