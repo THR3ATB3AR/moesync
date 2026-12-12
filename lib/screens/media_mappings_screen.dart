@@ -204,6 +204,39 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
   String _suggestionTitle(SuggestedMediaMapping suggestion) =>
       suggestion.items.map((item) => item.title).toSet().join(' / ');
 
+  Widget _poster(
+    String? imageUrl,
+    MediaType mediaType, {
+    required double width,
+    required double height,
+  }) {
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: imageUrl == null || imageUrl.isEmpty
+            ? ColoredBox(
+                color: theme.colorScheme.surfaceContainerHighest,
+                child: Icon(
+                  mediaType == MediaType.anime
+                      ? Icons.movie_outlined
+                      : Icons.menu_book_outlined,
+                ),
+              )
+            : CachedNetworkImage(
+                imageUrl: imageUrl,
+                fit: BoxFit.cover,
+                errorWidget: (context, url, error) => ColoredBox(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: const Icon(Icons.broken_image_outlined),
+                ),
+              ),
+      ),
+    );
+  }
+
   Widget _suggestedMediaCard(UnifiedMediaItem item) {
     final theme = Theme.of(context);
     final year = _yearFor(item);
@@ -216,30 +249,7 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
           padding: const EdgeInsets.all(8),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 54,
-                  height: 78,
-                  child: item.posterImage.isEmpty
-                      ? ColoredBox(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          child: Icon(
-                            _mediaType == MediaType.anime
-                                ? Icons.movie_outlined
-                                : Icons.menu_book_outlined,
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: item.posterImage,
-                          fit: BoxFit.cover,
-                          errorWidget: (context, url, error) => ColoredBox(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            child: const Icon(Icons.broken_image_outlined),
-                          ),
-                        ),
-                ),
-              ),
+              _poster(item.posterImage, item.mediaType, width: 54, height: 78),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -282,19 +292,26 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
     ManualMediaMapping mapping,
     List<UnifiedMediaItem> library,
   ) {
-    final titles = <String>{};
-    for (final member in mapping.members) {
-      for (final item in library) {
-        final match = item.services[member.service];
-        if (match?.id == member.id && item.mediaType == member.mediaType) {
-          titles.add(item.title);
-          break;
-        }
-      }
-    }
+    final titles = mapping.members
+        .map((member) => _mappedServiceItem(member, library)?.title)
+        .whereType<String>()
+        .toSet();
     return titles.isEmpty
         ? AppLocalizations.of(context).savedMappings
         : titles.join(' / ');
+  }
+
+  MediaItem? _mappedServiceItem(
+    MediaMappingIdentity member,
+    List<UnifiedMediaItem> library,
+  ) {
+    for (final item in library) {
+      final serviceItem = item.services[member.service];
+      if (serviceItem?.id == member.id && item.mediaType == member.mediaType) {
+        return serviceItem;
+      }
+    }
+    return null;
   }
 
   @override
@@ -564,9 +581,12 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(_serviceNames(item)),
-            secondary: _mediaType == MediaType.anime
-                ? const Icon(Icons.movie_outlined)
-                : const Icon(Icons.menu_book_outlined),
+            secondary: _poster(
+              item.posterImage,
+              item.mediaType,
+              width: 46,
+              height: 68,
+            ),
           ),
       ],
     );
@@ -585,20 +605,63 @@ class _MediaMappingsScreenState extends ConsumerState<MediaMappingsScreen> {
       children: [
         for (final mapping in mappings)
           Card(
-            child: ListTile(
-              title: Text(_mappingTitle(mapping, items)),
-              subtitle: Text(
-                mapping.members
-                    .map(
-                      (member) => '${member.service.shortName} #${member.id}',
-                    )
-                    .join(' · '),
-              ),
-              trailing: IconButton(
-                tooltip: localizations.removeMapping,
-                onPressed: _isSaving ? null : () => _removeMapping(mapping),
-                icon: const Icon(Icons.link_off_rounded),
-              ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(_mappingTitle(mapping, items)),
+                  subtitle: Text(
+                    mapping.members
+                        .map(
+                          (member) =>
+                              '${member.service.shortName} #${member.id}',
+                        )
+                        .join(' · '),
+                  ),
+                  trailing: IconButton(
+                    tooltip: localizations.removeMapping,
+                    onPressed: _isSaving ? null : () => _removeMapping(mapping),
+                    icon: const Icon(Icons.link_off_rounded),
+                  ),
+                ),
+                SizedBox(
+                  height: 102,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: mapping.members.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final member = mapping.members[index];
+                      final serviceItem = _mappedServiceItem(member, items);
+                      return SizedBox(
+                        width: 54,
+                        child: Column(
+                          children: [
+                            Tooltip(
+                              message: member.service.displayName,
+                              child: _poster(
+                                serviceItem?.posterImage,
+                                member.mediaType,
+                                width: 46,
+                                height: 68,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              member.service.shortName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
       ],
