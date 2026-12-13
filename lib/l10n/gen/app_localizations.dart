@@ -2109,6 +2109,48 @@ abstract class AppLocalizations {
   /// **'Accounts'**
   String get accounts;
 
+  /// No description provided for @progressTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress tracking'**
+  String get progressTracking;
+
+  /// No description provided for @askForRatingOnCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a rating when finishing a series'**
+  String get askForRatingOnCompletion;
+
+  /// No description provided for @askForRatingOnCompletionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a rating prompt when +1 reaches the known episode or chapter total.'**
+  String get askForRatingOnCompletionDescription;
+
+  /// No description provided for @completionRatingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Series completed!'**
+  String get completionRatingTitle;
+
+  /// No description provided for @completionRatingPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'How would you rate it?'**
+  String get completionRatingPrompt;
+
+  /// No description provided for @skipRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip rating'**
+  String get skipRating;
+
+  /// No description provided for @saveRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Save rating'**
+  String get saveRating;
+
   /// No description provided for @serviceAccounts.
   ///
   /// In en, this message translates to:

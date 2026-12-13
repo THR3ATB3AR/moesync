@@ -1167,6 +1167,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accounts => 'Accounts';
 
   @override
+  String get progressTracking => 'Progress tracking';
+
+  @override
+  String get askForRatingOnCompletion =>
+      'Ask for a rating when finishing a series';
+
+  @override
+  String get askForRatingOnCompletionDescription =>
+      'Show a rating prompt when +1 reaches the known episode or chapter total.';
+
+  @override
+  String get completionRatingTitle => 'Series completed!';
+
+  @override
+  String get completionRatingPrompt => 'How would you rate it?';
+
+  @override
+  String get skipRating => 'Skip rating';
+
+  @override
+  String get saveRating => 'Save rating';
+
+  @override
   String get serviceAccounts => 'Service accounts';
 
   @override

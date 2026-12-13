@@ -63,7 +63,9 @@ app.*.map.json
 !/test/edit_media_dialog_test.dart
 !/test/hikka_service_test.dart
 !/test/sync_notifier_test.dart
+!/test/completion_rating_test.dart
 docs/WYDANIA.md
 docs/RELEASING.md
 run-android.fish
 .vscode/
+scripts/build_appimage.fish

@@ -1,4 +1,5 @@
 import 'package:moesync/widgets/media/edit_media_dialog.dart';
+import 'package:moesync/widgets/media/completion_rating_dialog.dart';
 import 'package:moesync/widgets/service_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -331,7 +332,17 @@ class _MediaListCardState extends ConsumerState<MediaListCard> {
                                       borderRadius: BorderRadius.circular(20),
                                       onTap: () => ref
                                           .read(mediaLibraryProvider.notifier)
-                                          .queueProgressChange(widget.item, 1),
+                                          .queueProgressChange(
+                                            widget.item,
+                                            1,
+                                            onCompletionRating: () async {
+                                              if (!context.mounted) return null;
+                                              return showCompletionRatingDialog(
+                                                context,
+                                                currentScore: score.round(),
+                                              );
+                                            },
+                                          ),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 14,

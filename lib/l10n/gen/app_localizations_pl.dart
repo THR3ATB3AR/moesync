@@ -1175,6 +1175,28 @@ class AppLocalizationsPl extends AppLocalizations {
   String get accounts => 'Konta';
 
   @override
+  String get progressTracking => 'Śledzenie postępu';
+
+  @override
+  String get askForRatingOnCompletion => 'Pytaj o ocenę po ukończeniu serii';
+
+  @override
+  String get askForRatingOnCompletionDescription =>
+      'Pokaż okno oceny, gdy +1 osiągnie znaną liczbę odcinków lub rozdziałów.';
+
+  @override
+  String get completionRatingTitle => 'Seria ukończona!';
+
+  @override
+  String get completionRatingPrompt => 'Jak ją oceniasz?';
+
+  @override
+  String get skipRating => 'Pomiń ocenę';
+
+  @override
+  String get saveRating => 'Zapisz ocenę';
+
+  @override
   String get serviceAccounts => 'Konta usług';
 
   @override

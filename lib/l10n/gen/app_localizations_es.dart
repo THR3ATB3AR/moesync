@@ -1182,6 +1182,29 @@ class AppLocalizationsEs extends AppLocalizations {
   String get accounts => 'Cuentas';
 
   @override
+  String get progressTracking => 'Seguimiento del progreso';
+
+  @override
+  String get askForRatingOnCompletion =>
+      'Preguntar la puntuación al terminar una serie';
+
+  @override
+  String get askForRatingOnCompletionDescription =>
+      'Mostrar la puntuación cuando +1 alcance el total conocido de episodios o capítulos.';
+
+  @override
+  String get completionRatingTitle => '¡Serie completada!';
+
+  @override
+  String get completionRatingPrompt => '¿Qué puntuación le das?';
+
+  @override
+  String get skipRating => 'Omitir puntuación';
+
+  @override
+  String get saveRating => 'Guardar puntuación';
+
+  @override
   String get serviceAccounts => 'Cuentas de servicios';
 
   @override

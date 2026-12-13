@@ -684,7 +684,11 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
     state = state.copyWith(searchQuery: query);
   }
 
-  void queueProgressChange(UnifiedMediaItem item, int delta) {
+  void queueProgressChange(
+    UnifiedMediaItem item,
+    int delta, {
+    Future<int?> Function()? onCompletionRating,
+  }) {
     final itemId = (item.mediaType, item.malId);
     final pendingDelta = state.pendingProgressDeltas[itemId] ?? 0;
     final progress =
@@ -707,7 +711,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
     state = state.copyWith(pendingProgressDeltas: updatedPendingDeltas);
 
     _progressUpdateTimers[itemId]?.cancel();
-    _progressUpdateTimers[itemId] = Timer(const Duration(seconds: 1), () {
+    _progressUpdateTimers[itemId] = Timer(const Duration(seconds: 1), () async {
       _progressUpdateTimers.remove(itemId);
       final initialProgress = _progressBeforeChanges.remove(itemId);
       final itemBeingUpdated = _itemsBeingUpdated.remove(itemId);
@@ -720,12 +724,29 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
       if (initialProgress != null &&
           itemBeingUpdated != null &&
           finalDelta != 0) {
-        updateProgress(itemBeingUpdated, initialProgress + finalDelta);
+        final newProgress = initialProgress + finalDelta;
+        final totalProgress = itemBeingUpdated.resolvedTotalProgress;
+        final reachesKnownTotal =
+            finalDelta > 0 &&
+            totalProgress != null &&
+            initialProgress < totalProgress &&
+            newProgress >= totalProgress;
+        final shouldAskForRating =
+            reachesKnownTotal &&
+            ref.read(completionRatingSettingProvider) &&
+            onCompletionRating != null;
+        final score = shouldAskForRating ? await onCompletionRating() : null;
+        if (!ref.mounted) return;
+        await updateProgress(itemBeingUpdated, newProgress, score: score);
       }
     });
   }
 
-  Future<void> updateProgress(UnifiedMediaItem item, int newProgress) async {
+  Future<void> updateProgress(
+    UnifiedMediaItem item,
+    int newProgress, {
+    int? score,
+  }) async {
     final clampedProgress = newProgress.clamp(0, 99999);
     final engine = ref.read(syncEngineProvider);
     final pendingFutures = <Future<bool>>[];
@@ -747,10 +768,12 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
               : oldProg == 0 && clampedProgress > 0
               ? activeStatus
               : oldStatus;
+          final newScore = score ?? entry.value.score;
 
           updatedServices[entry.key] = entry.value.copyWith(
             progress: clampedProgress,
             status: newStatus,
+            score: newScore,
           );
 
           pendingFutures.add(
@@ -763,7 +786,7 @@ class MediaLibraryNotifier extends Notifier<MediaLibraryState> {
                 posterImage: u.posterImage,
                 mediaType: u.mediaType,
                 newStatus: newStatus,
-                newScore: entry.value.score,
+                newScore: newScore,
                 newProgress: clampedProgress,
                 oldProgress: oldProg,
                 oldStatus: oldStatus,
@@ -1622,4 +1645,21 @@ class DataSourceSettingsNotifier extends Notifier<DataSourceSettings> {
 final dataSourceSettingsProvider =
     NotifierProvider<DataSourceSettingsNotifier, DataSourceSettings>(
       DataSourceSettingsNotifier.new,
+    );
+
+class CompletionRatingSettingsNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return ref.watch(storageServiceProvider).getAskForCompletionRating();
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    await ref.read(storageServiceProvider).setAskForCompletionRating(enabled);
+  }
+}
+
+final completionRatingSettingProvider =
+    NotifierProvider<CompletionRatingSettingsNotifier, bool>(
+      CompletionRatingSettingsNotifier.new,
     );

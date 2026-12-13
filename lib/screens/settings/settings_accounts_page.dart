@@ -28,6 +28,33 @@ class SettingsAccountsPage extends ConsumerWidget {
         children: [
           SettingsSectionTitle(
             theme: theme,
+            title: AppLocalizations.of(context).progressTracking,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            elevation: 0,
+            child: SwitchListTile.adaptive(
+              secondary: Icon(
+                Icons.star_rate_rounded,
+                color: theme.colorScheme.primary,
+              ),
+              title: Text(
+                AppLocalizations.of(context).askForRatingOnCompletion,
+              ),
+              subtitle: Text(
+                AppLocalizations.of(
+                  context,
+                ).askForRatingOnCompletionDescription,
+              ),
+              value: ref.watch(completionRatingSettingProvider),
+              onChanged: ref
+                  .read(completionRatingSettingProvider.notifier)
+                  .setEnabled,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SettingsSectionTitle(
+            theme: theme,
             title: AppLocalizations.of(context).serviceAccounts,
           ),
           const SizedBox(height: 8),

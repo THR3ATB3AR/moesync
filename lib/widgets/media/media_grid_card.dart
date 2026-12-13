@@ -2,6 +2,7 @@ import 'package:moesync/models/media_item.dart';
 import 'package:moesync/providers/providers.dart';
 import 'package:moesync/widgets/media/edit_media_dialog.dart';
 import 'package:moesync/widgets/service_badge.dart';
+import 'package:moesync/widgets/media/completion_rating_dialog.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -238,7 +239,17 @@ class _MediaGridCardState extends ConsumerState<MediaGridCard> {
                             ),
                             onPressed: () => ref
                                 .read(mediaLibraryProvider.notifier)
-                                .queueProgressChange(widget.item, 1),
+                                .queueProgressChange(
+                                  widget.item,
+                                  1,
+                                  onCompletionRating: () async {
+                                    if (!context.mounted) return null;
+                                    return showCompletionRatingDialog(
+                                      context,
+                                      currentScore: score.round(),
+                                    );
+                                  },
+                                ),
                             icon: const Icon(Icons.add, size: 14),
                           ),
                         ],

@@ -586,6 +586,7 @@ class StorageService {
   }
 
   static const _syncOnlyExistingKey = 'sync_only_existing';
+  static const _askForCompletionRatingKey = 'ask_for_completion_rating';
 
   bool getSyncOnlyExisting() {
     return _prefs.getBool(_syncOnlyExistingKey) ?? false;
@@ -593,6 +594,13 @@ class StorageService {
 
   Future<void> setSyncOnlyExisting(bool onlyExisting) async {
     await _prefs.setBool(_syncOnlyExistingKey, onlyExisting);
+  }
+
+  bool getAskForCompletionRating() =>
+      _prefs.getBool(_askForCompletionRatingKey) ?? true;
+
+  Future<void> setAskForCompletionRating(bool enabled) async {
+    await _prefs.setBool(_askForCompletionRatingKey, enabled);
   }
 
   static const _themeModeKey = 'app_theme_mode';
