@@ -53,17 +53,6 @@ app.*.map.json
 /android/upload-keystore.jks
 
 /test/
-!/test/
-/test/*
-!/test/media_search_storage_test.dart
-!/test/home_widget_settings_test.dart
-!/test/media_discovery_test.dart
-!/test/media_mapping_test.dart
-!/test/release_service_test.dart
-!/test/edit_media_dialog_test.dart
-!/test/hikka_service_test.dart
-!/test/sync_notifier_test.dart
-!/test/completion_rating_test.dart
 docs/WYDANIA.md
 docs/RELEASING.md
 run-android.fish

@@ -441,7 +441,7 @@ class SyncEngine {
     return 0;
   }
 
-  String _normalizeHikkaSyncStatus(String status, MediaType mediaType) {
+  String _normalizeSyncStatus(String status, MediaType mediaType) {
     final normalizedStatus = status.toLowerCase();
     if (normalizedStatus == 'complete') return 'completed';
     if (normalizedStatus == 'plan_to_watch' ||
@@ -695,9 +695,10 @@ class SyncEngine {
                   pItem.status == 'watching')
               ? 'plan_to_watch'
               : pItem.status;
-          final statusForTarget = targetSvc == ServiceType.hikka
-              ? _normalizeHikkaSyncStatus(effectivePrimaryStatus, mediaType)
-              : effectivePrimaryStatus;
+          final statusForTarget = _normalizeSyncStatus(
+            effectivePrimaryStatus,
+            mediaType,
+          );
 
           actions.add(
             SyncAction(
@@ -750,12 +751,14 @@ class SyncEngine {
               ? 'plan_to_watch'
               : existingTarget.status;
 
-          final statusForTarget = targetSvc == ServiceType.hikka
-              ? _normalizeHikkaSyncStatus(effectivePrimaryStatus, mediaType)
-              : effectivePrimaryStatus;
-          final statusForComparison = targetSvc == ServiceType.hikka
-              ? _normalizeHikkaSyncStatus(effectiveTargetStatus, mediaType)
-              : effectiveTargetStatus;
+          final statusForTarget = _normalizeSyncStatus(
+            effectivePrimaryStatus,
+            mediaType,
+          );
+          final statusForComparison = _normalizeSyncStatus(
+            effectiveTargetStatus,
+            mediaType,
+          );
           final diffStatus = statusForComparison != statusForTarget;
           final diffScore = existingTarget.score != pItem.score;
           final diffProgress = bothCompleted
